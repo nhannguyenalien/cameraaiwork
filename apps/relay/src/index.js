@@ -51,6 +51,7 @@ const {
 const { discoverAll, resolveRtsp } = require("./discovery");
 const { startOfflineEvents } = require("./offline-events");
 const { createFaceBackfill } = require("./face-backfill");
+const { createPersonPoller, shouldAutoPollCamera } = require("./person-poller");
 
 const app = express();
 app.use(express.json());
@@ -464,10 +465,11 @@ app.put("/config/cameras/:camera", requireSecret, async (req, res) => {
     persistCameras(config.camerasPath, config.cameras);
     if (!camera.localAiEnabled) stopPersonPolling(camera.id);
     // ptz.reconnect() itself skips the connection attempt when hasOnvif is
-    // false; for those cameras there is no watchMotionOnvif callback to ever
-    // start polling, so kick it off directly here.
+    // false. Start fair round-robin AI polling whenever the camera is in
+    // default local-AI mode (including multi-channel NVRs whose ONVIF feed
+    // does not reliably emit per-channel motion events).
     ptz.reconnect(camera, watchMotionOnvif);
-    if (camera.hasOnvif === false) startPersonPolling(camera.id);
+    if (shouldAutoPollCamera(camera)) startPersonPolling(camera.id);
     res.json(publicCamera(camera));
   } catch (error) {
     console.error(`❌ Cấu hình camera lỗi (${req.params.camera}):`, error.message);
@@ -493,19 +495,10 @@ app.delete("/config/cameras/:camera", requireSecret, async (req, res) => {
 });
 
 const cooldowns = new Map(); // camera id -> bool
-const personPollers = new Map(); // camera id -> interval; ONVIF fallback only
 const personPresence = new Map(); // camera id -> { present, missingFrames }
-let activePersonPolls = 0;
 
 function localAiEnabled(cameraId) {
   return config.cameras.find((item) => item.id === cameraId)?.localAiEnabled !== false;
-}
-
-function stopPersonPolling(cameraId) {
-  const timer = personPollers.get(cameraId);
-  if (timer) clearInterval(timer);
-  personPollers.delete(cameraId);
-  personPresence.delete(cameraId);
 }
 
 const eventOutbox = startOfflineEvents(config, captureLocalClip);
@@ -530,88 +523,89 @@ function onvifMotionTrusted(cameraId) {
   return config.cameras.find((item) => item.id === cameraId)?.onvifMotionTrusted === true;
 }
 
-// A number of low-cost cameras expose ONVIF/PTZ correctly but abort every
-// PullMessages request. Once that failure is proven, poll the local snapshot
-// and local AI worker instead. Save this exact detection/frame locally so
-// cloud ingestion does not depend on the tunnel or a later live frame.
-function startPersonPolling(cameraId) {
-  if (!localAiEnabled(cameraId) || personPollers.has(cameraId) || config.personPollIntervalMs <= 0) return;
-  let polling = false;
-
-  const poll = async () => {
-    if (!localAiEnabled(cameraId)) {
-      stopPersonPolling(cameraId);
-      return;
+async function pollCameraOnce(cameraId) {
+  if (!localAiEnabled(cameraId)) {
+    stopPersonPolling(cameraId);
+    return true;
+  }
+  try {
+    const frame = await axios.get(`${config.go2rtc.url}/api/frame.jpeg`, {
+      params: { src: cameraId },
+      responseType: "arraybuffer",
+      timeout: 10000,
+      maxContentLength: 2 * 1024 ** 2,
+    });
+    const jpeg = Buffer.from(frame.data);
+    if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
+      throw new Error("go2rtc trả snapshot không phải JPEG hợp lệ");
     }
-    // setInterval can fire again while snapshot + AI is still awaiting its
-    // 10s/20s timeouts. Keep one request per camera and a small site-wide
-    // ceiling so a degraded NVR cannot create hundreds of FFmpeg processes.
-    if (polling || activePersonPolls >= config.personPollMaxConcurrency) return;
-    polling = true;
-    activePersonPolls++;
-    try {
-      const frame = await axios.get(`${config.go2rtc.url}/api/frame.jpeg`, {
-        params: { src: cameraId },
-        responseType: "arraybuffer",
-        timeout: 10000,
-        maxContentLength: 2 * 1024 ** 2,
-      });
-      const jpeg = Buffer.from(frame.data);
-      if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
-        throw new Error("go2rtc trả snapshot không phải JPEG hợp lệ");
-      }
-      const detected = await axios.post(`${config.aiWorkerUrl}/detect`, jpeg, {
-        headers: { "content-type": "image/jpeg" },
-        timeout: 20000,
-      });
-      const camera = config.cameras.find((item) => item.id === cameraId);
-      const state = personPresence.get(cameraId) || { present: false, missingFrames: 0 };
-      if (detected.data?.hasPerson || detected.data?.hasVehicle) {
-        // The on-site classifier has already inspected this exact frame. Pass
-        // its result to the backend so it does not fetch the tunnel and run
-        // the same expensive detection a second time (a frequent source of
-        // intermittent Cloudflare 503s).
-        triggerMotion(
-          cameraId,
-          detected.data?.hasPerson ? "AI person polling" : "AI vehicle polling",
-          true,
-          {
-            hasPerson: detected.data?.hasPerson === true,
-            hasVehicle: detected.data?.hasVehicle === true,
-          },
-          jpeg
-        );
-        if (!state.present && camera) {
-          state.present = Boolean(detected.data?.hasPerson);
-          // High-security cameras hand the visitor to the gate butler; every
-          // other camera keeps the fixed greeting.
-          if (detected.data?.hasPerson) {
-            const butler = voiceGuard.enabled(camera);
-            Promise.resolve(butler ? voiceGuard.maybeStart(camera) : false)
-              .then((started) => (started ? true : !butler && talkback.speak(camera)))
-              .then((played) => played && console.log(`🔊 Đã phát lời chào (${cameraId})`))
-              .catch((err) => console.error(`❌ Phát lời chào lỗi (${cameraId}):`, err.message || err));
-          }
+    const detected = await axios.post(`${config.aiWorkerUrl}/detect`, jpeg, {
+      headers: { "content-type": "image/jpeg" },
+      timeout: 20000,
+    });
+    const camera = config.cameras.find((item) => item.id === cameraId);
+    const state = personPresence.get(cameraId) || { present: false, missingFrames: 0 };
+    if (detected.data?.hasPerson || detected.data?.hasVehicle) {
+      // The on-site classifier has already inspected this exact frame. Pass
+      // its result to the backend so it does not fetch the tunnel and run
+      // the same expensive detection a second time (a frequent source of
+      // intermittent Cloudflare 503s).
+      triggerMotion(
+        cameraId,
+        detected.data?.hasPerson ? "AI person polling" : "AI vehicle polling",
+        true,
+        {
+          hasPerson: detected.data?.hasPerson === true,
+          hasVehicle: detected.data?.hasVehicle === true,
+        },
+        jpeg
+      );
+      if (!state.present && camera) {
+        state.present = Boolean(detected.data?.hasPerson);
+        // High-security cameras hand the visitor to the gate butler; every
+        // other camera keeps the fixed greeting.
+        if (detected.data?.hasPerson) {
+          const butler = voiceGuard.enabled(camera);
+          Promise.resolve(butler ? voiceGuard.maybeStart(camera) : false)
+            .then((started) => (started ? true : !butler && talkback.speak(camera)))
+            .then((played) => played && console.log(`🔊 Đã phát lời chào (${cameraId})`))
+            .catch((err) => console.error(`❌ Phát lời chào lỗi (${cameraId}):`, err.message || err));
         }
-        state.missingFrames = 0;
-      } else if (++state.missingFrames >= 3) {
-        // Require 3 negative frames before treating the next detection as a
-        // new arrival; this avoids repeated greetings from detector flicker.
-        state.present = false;
       }
-      personPresence.set(cameraId, state);
-    } catch (err) {
-      console.error(`❌ AI polling lỗi (${cameraId}):`, err.message || err);
-    } finally {
-      activePersonPolls--;
-      polling = false;
+      state.missingFrames = 0;
+    } else if (++state.missingFrames >= 3) {
+      // Require 3 negative frames before treating the next detection as a
+      // new arrival; this avoids repeated greetings from detector flicker.
+      state.present = false;
     }
-  };
+    personPresence.set(cameraId, state);
+    return true;
+  } catch (err) {
+    console.error(`❌ AI polling lỗi (${cameraId}):`, err.message || err);
+    return false;
+  }
+}
 
-  console.warn(`🔄 Bật AI polling fallback cho ${cameraId} mỗi ${config.personPollIntervalMs}ms.`);
-  const timer = setInterval(poll, config.personPollIntervalMs);
-  personPollers.set(cameraId, timer);
-  poll();
+const personPoller = createPersonPoller({
+  pollCamera: pollCameraOnce,
+  intervalMs: config.personPollIntervalMs,
+  maxConcurrency: config.personPollMaxConcurrency,
+});
+
+function stopPersonPolling(cameraId) {
+  personPoller.remove(cameraId);
+  personPresence.delete(cameraId);
+}
+
+// Fair round-robin snapshot + AI polling across all enrolled cameras.
+// Calling with { immediate: true } nudges a camera to the front of the queue
+// when ONVIF reports motion on that channel.
+function startPersonPolling(cameraId, options = {}) {
+  if (!localAiEnabled(cameraId) || config.personPollIntervalMs <= 0) return;
+  const added = personPoller.enroll(cameraId, options);
+  if (added) {
+    console.warn(`🔄 Bật AI polling cho ${cameraId} (chu kỳ ${config.personPollIntervalMs}ms, tối đa ${config.personPollMaxConcurrency} luồng).`);
+  }
 }
 
 // Originally this treated ANY ONVIF event as "check it" — topic naming
@@ -657,11 +651,11 @@ function watchMotionOnvif(cameraId, cam) {
     // is enabled, wake the classifier so the event gets the correct type.
     // Sites that explicitly disable local AI keep the legacy trusted path.
     if (onvifMotionTrusted(cameraId)) {
-      if (localAiEnabled(cameraId)) startPersonPolling(cameraId);
+      if (localAiEnabled(cameraId)) startPersonPolling(cameraId, { immediate: true });
       else triggerMotion(cameraId, "ONVIF motion (trusted)", true);
       return;
     }
-    startPersonPolling(cameraId);
+    startPersonPolling(cameraId, { immediate: true });
   }
 
   function onError(err) {
@@ -726,11 +720,12 @@ async function restoreMissingStreams() {
 // changing anything on the NVR itself.
 reconcileConfiguredStreams().finally(() => {
   ptz.connectAll(watchMotionOnvif);
-  // Cameras without ONVIF never get a watchMotionOnvif callback (see ptz.js),
-  // so they never fall into startPersonPolling through the usual ONVIF-error
-  // path — start their snapshot+AI polling directly instead.
+  // Start fair round-robin AI polling for every camera in default local-AI
+  // mode (including multi-channel NVRs whose ONVIF feed stays connected
+  // silently without emitting per-channel motion events) as well as RTSP-only
+  // cameras without ONVIF.
   config.cameras
-    .filter((camera) => camera.hasOnvif === false)
+    .filter(shouldAutoPollCamera)
     .forEach((camera) => startPersonPolling(camera.id));
   createFaceBackfill(config).start();
 });

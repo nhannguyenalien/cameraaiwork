@@ -7,193 +7,601 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.5.0/dist/css/tabler.min.css" integrity="sha384-s6jIUOfpdN5ZKclSXm2VjCKXnJm2aYIXViXVju6qlb+XXkyE6yQvCikVSV5D2+2B" crossorigin="anonymous" />
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.46.0/dist/tabler-icons.min.css" integrity="sha384-ND+q1IVc0KDElX60dZaqKc7Xl9cdxd2PpU2JfVUHcurCkFVtVLFdt9vJfxtHSL3p" crossorigin="anonymous" />
 <style>
-  .ptz-pad { display:grid; grid-template-columns:repeat(3,3.25rem); gap:.4rem; justify-content:center; }
-  .ptz-pad .btn { height:3.25rem; }
-  .talk-button.is-recording { animation:talk-pulse 1s infinite; }
-  @keyframes talk-pulse { 50% { box-shadow:0 0 0 .4rem rgba(214,57,57,.18); } }
-  .event-image { width:100%; max-height:320px; object-fit:cover; }
-  .video-shell video { width:100%; max-height:420px; background:#000; }
-  .events-loading { opacity:.55; pointer-events:none; }
-  .camera-timeline { overflow:hidden; }
-  .timeline-toolbar { display:flex; align-items:end; gap:.5rem; flex-wrap:wrap; }
-  .timeline-picker { padding:.55rem .7rem; border:1px solid rgba(var(--tblr-primary-rgb),.28); border-radius:10px; background:rgba(var(--tblr-primary-rgb),.06); }
-  .timeline-picker-label { display:block; margin-bottom:.25rem; color:var(--tblr-primary); font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; }
-  .timeline-date { width:12rem; min-height:2.65rem; border-color:rgba(var(--tblr-primary-rgb),.35); font-size:1rem; font-weight:600; }
-  .timeline-time { width:7rem; min-height:2.65rem; font-weight:600; }
-  .timeline-zoom { display:flex; align-items:center; border:1px solid var(--tblr-border-color); border-radius:8px; overflow:hidden; }
-  .timeline-zoom .btn { border:0; border-radius:0; }
-  .timeline-zoom-label { min-width:4.25rem; text-align:center; font-size:.75rem; font-weight:700; color:var(--tblr-body-color); }
+  :root {
+    --cai-ink:#11231f;
+    --cai-lime:#c8f15a;
+    --soc-bg:#090d16;
+    --soc-surface:#111826;
+    --soc-surface-2:#172133;
+    --soc-border:rgba(148,163,184,.16);
+    --soc-border-strong:rgba(148,163,184,.28);
+    --soc-text:#f1f5f9;
+    --soc-muted:#94a3b8;
+    --soc-accent:#3b82f6;
+  }
+  body {
+    margin:0;
+    background:var(--soc-bg);
+    color:var(--soc-text);
+    font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+    overflow-x:clip;
+  }
+  body[data-app-theme="light"] {
+    --soc-bg:#eef2f7;
+    --soc-surface:#ffffff;
+    --soc-surface-2:#f8fafc;
+    --soc-border:rgba(15,23,42,.1);
+    --soc-border-strong:rgba(15,23,42,.2);
+    --soc-text:#0f172a;
+    --soc-muted:#64748b;
+  }
+  body:not([data-app-theme="light"]) .form-control,
+  body:not([data-app-theme="light"]) .form-select { background:#0c1320; border-color:var(--soc-border-strong); color:#f1f5f9; }
+  body:not([data-app-theme="light"]) .form-control:focus,
+  body:not([data-app-theme="light"]) .form-select:focus { background:#0c1320; color:#fff; border-color:var(--soc-accent); box-shadow:0 0 0 .2rem rgba(59,130,246,.22); }
+  body:not([data-app-theme="light"]) .form-control::placeholder { color:#64748b; }
+  body:not([data-app-theme="light"]) .btn-outline-secondary { color:#cbd5e1; border-color:var(--soc-border-strong); }
+  body:not([data-app-theme="light"]) .btn-outline-secondary:hover { background:#243249; color:#fff; }
+  body:not([data-app-theme="light"]) .form-check-input { background-color:#0c1320; border-color:var(--soc-border-strong); }
+  body:not([data-app-theme="light"]) .form-check-input:checked { background-color:var(--soc-accent); border-color:var(--soc-accent); }
+  body:not([data-app-theme="light"]) .btn-close { filter:invert(1) grayscale(100%) brightness(200%); }
+  body:not([data-app-theme="light"]) .border,
+  body:not([data-app-theme="light"]) .border-top,
+  body:not([data-app-theme="light"]) .border-bottom { border-color:var(--soc-border) !important; }
+  body:not([data-app-theme="light"]) hr { border-color:var(--soc-border); opacity:1; }
+
+  /* Top Compact Bar */
+  .nvr-topbar {
+    height:54px;
+    padding:0 1rem;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:.75rem;
+    background:#0c121e;
+    color:#f1f5f9;
+    border-bottom:1px solid rgba(148,163,184,.14);
+    position:sticky;
+    top:0;
+    z-index:1030;
+  }
+  .nvr-topbar-left { display:flex; align-items:center; gap:.65rem; min-width:0; }
+  .brand-mark { display:inline-flex; align-items:center; gap:.5rem; color:#fff; font-weight:800; letter-spacing:-.03em; font-size:.98rem; text-decoration:none; flex-shrink:0; }
+  .brand-dot { width:1.65rem; height:1.65rem; border-radius:50%; display:grid; place-items:center; color:white; background:#142720; font-size:.82rem; box-shadow:inset 0 0 0 3.5px var(--cai-lime); }
+  .nvr-cam-crumb { display:flex; align-items:center; gap:.5rem; min-width:0; padding-left:.65rem; border-left:1px solid rgba(148,163,184,.2); }
+  .nvr-cam-title { font-weight:700; font-size:.94rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .nvr-cam-sub { font-size:.73rem; color:#94a3b8; white-space:nowrap; }
+  .nvr-top-btn { height:2rem; padding:0 .65rem; border-radius:.45rem; border:1px solid rgba(148,163,184,.2); background:#131c2e; color:#e2e8f0; font-size:.78rem; font-weight:600; display:inline-flex; align-items:center; gap:.35rem; text-decoration:none; cursor:pointer; transition:all .14s; }
+  .nvr-top-btn:hover { background:#1e2b44; color:#fff; border-color:rgba(148,163,184,.38); }
+  .nvr-topbar .form-select { height:2rem; background:#131c2e; border-color:rgba(148,163,184,.2); color:#e2e8f0; font-size:.76rem; padding-top:0; padding-bottom:0; }
+
+  /* Toast stack */
+  .app-toast-stack { position:fixed; top:4rem; right:1rem; z-index:1090; display:flex; flex-direction:column; gap:.5rem; width:min(360px,calc(100vw - 2rem)); pointer-events:none; }
+  .app-toast { pointer-events:auto; display:flex; align-items:flex-start; gap:.6rem; padding:.7rem .85rem; border-radius:.6rem; background:var(--soc-surface); color:var(--soc-text); border:1px solid var(--soc-border-strong); border-left:4px solid var(--soc-accent); box-shadow:0 16px 36px rgba(0,0,0,.38); font-size:.84rem; animation:toast-in .18s ease-out; }
+  .app-toast.is-success { border-left-color:#22c55e; }
+  .app-toast.is-danger { border-left-color:#ef4444; }
+  .app-toast.is-warning { border-left-color:#f59e0b; }
+  .app-toast-icon { font-size:1.05rem; line-height:1.25; flex-shrink:0; }
+  .app-toast.is-success .app-toast-icon { color:#22c55e; }
+  .app-toast.is-danger .app-toast-icon { color:#ef4444; }
+  .app-toast.is-warning .app-toast-icon { color:#f59e0b; }
+  @keyframes toast-in { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+  /* 3-Pane NVR Console */
+  .nvr-workspace {
+    display:grid;
+    grid-template-columns:236px minmax(0, 1fr) 360px;
+    height:calc(100dvh - 54px);
+    overflow:hidden;
+  }
+  .nvr-workspace.rail-collapsed { grid-template-columns:0px minmax(0, 1fr) 360px; }
+
+  /* Left Camera Channel Rail */
+  .nvr-rail {
+    background:#0c121e;
+    color:#cbd5e1;
+    border-right:1px solid rgba(148,163,184,.14);
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    overflow:hidden;
+  }
+  .nvr-rail-head { padding:.7rem .75rem; border-bottom:1px solid rgba(148,163,184,.12); }
+  .nvr-rail-head input { background:#131c2e; border-color:rgba(148,163,184,.18); color:#fff; font-size:.8rem; }
+  .nvr-rail-list { flex:1 1 auto; overflow-y:auto; padding:.5rem; display:flex; flex-direction:column; gap:.25rem; scrollbar-width:thin; }
+  .nvr-rail-group { padding:.5rem .55rem .2rem; font-size:.68rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:#64748b; }
+  .nvr-channel-item {
+    display:flex;
+    align-items:center;
+    gap:.5rem;
+    padding:.48rem .6rem;
+    border-radius:.5rem;
+    color:#94a3b8;
+    text-decoration:none;
+    font-size:.82rem;
+    font-weight:500;
+    transition:all .14s;
+  }
+  .nvr-channel-item:hover { background:rgba(148,163,184,.1); color:#f8fafc; }
+  .nvr-channel-item.active { background:var(--cai-lime); color:#0a0f18; font-weight:700; }
+  .nvr-channel-item .ti { font-size:.95rem; flex-shrink:0; }
+
+  /* Center Cinema Stage */
+  .nvr-center {
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    min-height:0;
+    background:#05080f;
+  }
+  .nvr-stage-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:.5rem;
+    padding:.5rem .85rem;
+    background:var(--soc-surface);
+    border-bottom:1px solid var(--soc-border);
+  }
+  .nvr-mode-pills {
+    display:inline-flex;
+    background:var(--soc-surface-2);
+    border:1px solid var(--soc-border);
+    border-radius:999px;
+    padding:3px;
+    gap:2px;
+  }
+  .nvr-mode-pill {
+    border:0;
+    background:transparent;
+    color:var(--soc-muted);
+    font-size:.76rem;
+    font-weight:700;
+    padding:.3rem .8rem;
+    border-radius:999px;
+    display:inline-flex;
+    align-items:center;
+    gap:.35rem;
+    cursor:pointer;
+    transition:all .15s;
+  }
+  .nvr-mode-pill.active.is-live { background:#ef4444; color:#fff; box-shadow:0 2px 10px rgba(239,68,68,.35); }
+  .nvr-mode-pill.active.is-playback { background:var(--soc-accent); color:#fff; box-shadow:0 2px 10px rgba(59,130,246,.35); }
+  .nvr-live-dot { width:7px; height:7px; border-radius:50%; background:currentColor; animation:live-blink 1.5s infinite; }
+  @keyframes live-blink { 50% { opacity:.35; } }
+
+  .nvr-viewport {
+    position:relative;
+    flex:1 1 auto;
+    min-height:260px;
+    background:#000;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    overflow:hidden;
+  }
+  .nvr-viewport iframe { width:100%; height:100%; border:0; display:block; }
+  .nvr-playback-layer {
+    position:absolute;
+    inset:0;
+    background:#02040a;
+    display:flex;
+    flex-direction:column;
+    z-index:4;
+  }
+  .nvr-playback-media {
+    flex:1 1 auto;
+    min-height:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    overflow:hidden;
+  }
+  .nvr-playback-media img,
+  .nvr-playback-media video { width:100%; height:100%; object-fit:contain; display:block; background:#000; }
+  .nvr-playback-hud {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:.5rem;
+    padding:.5rem .85rem;
+    background:rgba(12,18,30,.94);
+    border-top:1px solid rgba(148,163,184,.16);
+    color:#e2e8f0;
+    font-size:.8rem;
+  }
+  .nvr-status-bar {
+    padding:.3rem .85rem;
+    font-size:.73rem;
+    color:var(--soc-muted);
+    background:var(--soc-surface);
+    border-top:1px solid var(--soc-border);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:.5rem;
+  }
+
+  /* Attached Timeline Dock */
+  .nvr-timeline-dock {
+    flex:0 0 auto;
+    background:var(--soc-surface);
+    border-top:1px solid var(--soc-border);
+  }
+  .nvr-timeline-bar {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:.45rem;
+    padding:.45rem .8rem;
+    border-bottom:1px solid var(--soc-border);
+  }
+  .timeline-date { max-width:12.5rem; font-size:.78rem; font-weight:600; }
+  .timeline-time { width:6.2rem; font-size:.78rem; font-weight:600; }
+  .timeline-zoom { display:inline-flex; align-items:center; border:1px solid var(--soc-border-strong); border-radius:.45rem; overflow:hidden; background:var(--soc-surface-2); }
+  .timeline-zoom .btn { border:0; border-radius:0; color:var(--soc-text); }
+  .timeline-zoom-label { min-width:3.5rem; text-align:center; font-size:.72rem; font-weight:700; color:var(--soc-text); }
   .timeline-scroll { overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:thin; }
-  .timeline-stage { position:relative; min-width:640px; height:112px; cursor:pointer; user-select:none; touch-action:none; background:var(--tblr-bg-surface); }
-  .timeline-hours { position:absolute; inset:0 0 auto; height:34px; }
-  .timeline-hour { position:absolute; top:0; color:var(--tblr-secondary); font-size:.7rem; transform:translateX(-50%); padding-top:.4rem; }
+  .timeline-stage { position:relative; min-width:560px; height:84px; cursor:pointer; user-select:none; touch-action:none; background:var(--soc-surface); }
+  .timeline-hours { position:absolute; inset:0 0 auto; height:24px; }
+  .timeline-hour { position:absolute; top:0; color:var(--soc-muted); font-size:.66rem; font-weight:600; transform:translateX(-50%); padding-top:.3rem; }
   .timeline-hour:first-child { transform:none; }
-  .timeline-lane { position:absolute; inset:34px 12px 30px; border-radius:10px; background:var(--tblr-bg-surface-secondary); box-shadow:inset 0 0 0 1px var(--tblr-border-color-translucent); }
-  .timeline-lane::after { content:""; position:absolute; inset:50% 0 auto; border-top:1px solid var(--tblr-border-color-translucent); }
-  .timeline-event { position:absolute; top:44px; height:28px; min-width:12px; border:0; border-radius:7px; background:var(--tblr-primary); box-shadow:0 2px 5px rgba(var(--tblr-primary-rgb),.22); color:#fff; cursor:pointer; padding:0 5px; font-size:.65rem; font-weight:700; line-height:28px; overflow:hidden; transition:transform .12s,filter .12s; z-index:3; }
-  .timeline-event.vehicle { background:var(--tblr-orange); }
-  .timeline-event.mixed { background:linear-gradient(90deg,var(--tblr-primary) 50%,var(--tblr-orange) 50%); }
-  .timeline-event:hover,.timeline-event.active { filter:brightness(1.08); transform:translateY(-2px); z-index:4; }
-  .timeline-event.active { outline:2px solid var(--tblr-body-color); outline-offset:2px; }
-  .timeline-playhead { position:absolute; top:29px; bottom:24px; width:2px; background:var(--tblr-red); z-index:6; pointer-events:none; }
-  .timeline-playhead::before { content:""; position:absolute; top:0; left:50%; width:10px; height:10px; border-radius:50%; background:var(--tblr-red); transform:translate(-50%,-50%); }
-  .timeline-playhead-label { position:absolute; bottom:4px; transform:translateX(-50%); color:var(--tblr-red); font-size:.72rem; font-weight:700; white-space:nowrap; z-index:7; pointer-events:none; }
-  .timeline-now { position:absolute; top:34px; bottom:30px; width:1px; border-left:1px dashed var(--tblr-green); z-index:2; }
-  .timeline-legend { display:flex; align-items:center; gap:1rem; font-size:.75rem; color:var(--tblr-secondary); }
-  .timeline-legend span::before { content:""; display:inline-block; width:.55rem; height:.55rem; border-radius:2px; background:var(--tblr-primary); margin-right:.35rem; }
-  .timeline-legend .vehicle::before { background:var(--tblr-orange); }
-  .timeline-preview { position:fixed; width:240px; z-index:1080; pointer-events:none; border-radius:10px; overflow:hidden; background:#111827; color:#fff; box-shadow:0 12px 32px rgba(0,0,0,.32); opacity:0; transform:translateY(6px); transition:opacity .12s,transform .12s; }
+  .timeline-lane { position:absolute; inset:24px 10px 22px; border-radius:8px; background:var(--soc-surface-2); box-shadow:inset 0 0 0 1px var(--soc-border); }
+  .timeline-lane::after { content:""; position:absolute; inset:50% 0 auto; border-top:1px solid var(--soc-border); }
+  .timeline-event { position:absolute; top:30px; height:26px; min-width:12px; border:0; border-radius:6px; background:var(--soc-accent); box-shadow:0 2px 6px rgba(59,130,246,.35); color:#fff; cursor:pointer; padding:0 4px; font-size:.65rem; font-weight:800; line-height:26px; overflow:hidden; transition:transform .12s,filter .12s; z-index:3; }
+  .timeline-event.vehicle { background:#f97316; box-shadow:0 2px 6px rgba(249,115,22,.35); }
+  .timeline-event.mixed { background:linear-gradient(90deg,var(--soc-accent) 50%,#f97316 50%); }
+  .timeline-event:hover,.timeline-event.active { filter:brightness(1.15); transform:translateY(-2px); z-index:4; }
+  .timeline-event.active { outline:2px solid var(--cai-lime); outline-offset:1px; }
+  .timeline-playhead { position:absolute; top:20px; bottom:18px; width:2px; background:#ef4444; z-index:6; pointer-events:none; }
+  .timeline-playhead::before { content:""; position:absolute; top:0; left:50%; width:9px; height:9px; border-radius:50%; background:#ef4444; transform:translate(-50%,-50%); }
+  .timeline-playhead-label { position:absolute; bottom:2px; transform:translateX(-50%); color:#ef4444; font-size:.68rem; font-weight:700; white-space:nowrap; z-index:7; pointer-events:none; }
+  .timeline-now { position:absolute; top:24px; bottom:22px; width:1px; border-left:1px dashed #22c55e; z-index:2; }
+  .timeline-legend { display:inline-flex; align-items:center; gap:.75rem; font-size:.7rem; color:var(--soc-muted); }
+  .timeline-legend span::before { content:""; display:inline-block; width:.5rem; height:.5rem; border-radius:2px; background:var(--soc-accent); margin-right:.3rem; }
+  .timeline-legend .vehicle::before { background:#f97316; }
+  .events-loading { opacity:.55; pointer-events:none; }
+
+  /* Right Inspector Dock */
+  .nvr-inspector {
+    background:var(--soc-surface);
+    border-left:1px solid var(--soc-border);
+    display:flex;
+    flex-direction:column;
+    min-height:0;
+    overflow:hidden;
+  }
+  .nvr-inspector-tabs {
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    padding:.45rem;
+    gap:.3rem;
+    border-bottom:1px solid var(--soc-border);
+    background:var(--soc-surface-2);
+    flex-shrink:0;
+  }
+  .nvr-inspector-tab {
+    border:0;
+    background:transparent;
+    color:var(--soc-muted);
+    font-size:.78rem;
+    font-weight:700;
+    padding:.48rem .4rem;
+    border-radius:.5rem;
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:.35rem;
+    cursor:pointer;
+    transition:all .14s;
+  }
+  .nvr-inspector-tab:hover { color:var(--soc-text); background:rgba(148,163,184,.1); }
+  .nvr-inspector-tab.active { background:var(--soc-accent); color:#fff; }
+  .nvr-inspector-body {
+    flex:1 1 auto;
+    min-height:0;
+    overflow-y:auto;
+    padding:.85rem;
+    scrollbar-width:thin;
+  }
+  .nvr-panel { display:none; }
+  .nvr-panel.active { display:block; }
+
+  /* Event Feed Cards inside Inspector */
+  .nvr-stats-strip { display:grid; grid-template-columns:repeat(3, 1fr); gap:.45rem; margin-bottom:.75rem; }
+  .nvr-stat-box { padding:.5rem .6rem; border-radius:.6rem; background:var(--soc-surface-2); border:1px solid var(--soc-border); text-align:center; }
+  .nvr-stat-box strong { display:block; font-size:1.1rem; line-height:1.1; color:var(--soc-text); }
+  .nvr-stat-box span { font-size:.68rem; color:var(--soc-muted); }
+  .event-feed-list { display:flex; flex-direction:column; gap:.45rem; }
+  .event-feed-item {
+    display:flex;
+    align-items:center;
+    gap:.65rem;
+    padding:.5rem .6rem;
+    border-radius:.65rem;
+    border:1px solid var(--soc-border);
+    background:var(--soc-surface-2);
+    color:var(--soc-text);
+    text-align:left;
+    width:100%;
+    cursor:pointer;
+    transition:all .14s;
+  }
+  .event-feed-item:hover { border-color:var(--soc-accent); transform:translateX(2px); }
+  .event-feed-item.active { border-color:var(--cai-lime); background:rgba(200,241,90,.1); box-shadow:0 0 0 1px rgba(200,241,90,.35); }
+  .event-feed-thumb { width:72px; height:44px; border-radius:.4rem; object-fit:cover; background:#090d16; flex-shrink:0; display:grid; place-items:center; color:#64748b; overflow:hidden; }
+  .event-feed-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+
+  /* Control Blocks */
+  .nvr-block { padding:.85rem; border-radius:.75rem; background:var(--soc-surface-2); border:1px solid var(--soc-border); margin-bottom:.75rem; }
+  .nvr-block-title { font-size:.78rem; font-weight:800; text-transform:uppercase; letter-spacing:.05em; color:var(--soc-muted); margin-bottom:.65rem; display:flex; align-items:center; gap:.4rem; }
+  .ptz-pad { display:grid; grid-template-columns:repeat(3,3.25rem); gap:.45rem; justify-content:center; }
+  .ptz-pad .btn { height:3.25rem; border-radius:.65rem; }
+  .talk-button.is-recording { animation:talk-pulse 1s infinite; }
+  @keyframes talk-pulse { 50% { box-shadow:0 0 0 .45rem rgba(239,68,68,.28); } }
+
+  /* Hover Preview Tooltip */
+  .timeline-preview { position:fixed; width:240px; z-index:1080; pointer-events:none; border-radius:10px; overflow:hidden; background:#0c121e; color:#fff; border:1px solid rgba(148,163,184,.25); box-shadow:0 16px 36px rgba(0,0,0,.45); opacity:0; transform:translateY(6px); transition:opacity .12s,transform .12s; }
   .timeline-preview.show { opacity:1; transform:translateY(0); }
   .timeline-preview-image { display:block; width:100%; height:135px; object-fit:cover; background:#1f2937; }
   .timeline-preview-empty { height:135px; display:grid; place-items:center; color:#9ca3af; background:#1f2937; }
-  .timeline-preview-meta { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.55rem .7rem; font-size:.75rem; }
-  .timeline-preview-meta strong { font-size:.82rem; }
-  .event-viewer-placeholder { min-height:220px; display:grid; place-items:center; background:var(--tblr-bg-surface-secondary); }
-  @media (max-width:767.98px) { .timeline-stage { min-width:620px; } .timeline-picker { width:100%; } .timeline-date { width:calc(100% - 7.5rem); } .timeline-legend { width:100%; } }
+  .timeline-preview-meta { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.5rem .65rem; font-size:.74rem; }
+  .cluster-pills { display:flex; flex-wrap:wrap; gap:.3rem; }
+
+  .nvr-rail-backdrop { display:none; position:fixed; inset:0; background:rgba(2,6,23,.65); z-index:1025; }
+  @media (max-width: 1199.98px) {
+    .nvr-workspace, .nvr-workspace.rail-collapsed { grid-template-columns:minmax(0, 1fr) 330px; }
+    .nvr-rail { position:fixed; left:0; top:54px; bottom:0; width:260px; z-index:1028; transform:translateX(-100%); transition:transform .2s ease; }
+    .nvr-rail.open { transform:translateX(0); }
+    .nvr-rail-backdrop.open { display:block; }
+  }
+  @media (max-width: 991.98px) {
+    .nvr-workspace, .nvr-workspace.rail-collapsed { display:flex; flex-direction:column; height:auto; overflow:visible; }
+    .nvr-viewport { aspect-ratio:16/9; flex:none; min-height:220px; }
+    .nvr-inspector { border-left:0; border-top:1px solid var(--soc-border); overflow:visible; }
+    .nvr-inspector-body { overflow:visible; }
+  }
 </style>
 </head>
-<body class="border-top-wide border-primary">
-<header class="navbar navbar-expand-md navbar-light d-print-none">
-  <div class="container-xl">
-    <a href="/" class="btn btn-ghost-secondary btn-sm"><i class="ti ti-arrow-left me-1"></i>Dashboard</a>
-    <div class="navbar-brand navbar-brand-autodark ms-2">CameraAIWork</div>
-    <button id="logout-btn" class="btn btn-outline-secondary btn-sm ms-auto">Đăng xuất</button>
+<body>
+<header class="nvr-topbar d-print-none">
+  <div class="nvr-topbar-left">
+    <button type="button" class="nvr-top-btn" onclick="toggleCameraRail()" title="Hiện / ẩn danh sách camera"><i class="ti ti-layout-sidebar"></i><span class="d-none d-md-inline">Kênh</span></button>
+    <a href="/#cameras" class="nvr-top-btn"><i class="ti ti-arrow-left"></i><span class="d-none d-sm-inline">Dashboard</span></a>
+    <a href="/#cameras" class="brand-mark d-none d-xl-inline-flex"><span class="brand-dot"><i class="ti ti-focus-2"></i></span>CameraAIWork</a>
+    <div class="nvr-cam-crumb">
+      <div class="min-w-0">
+        <div class="d-flex align-items-center gap-2">
+          <span class="nvr-cam-title" id="camera-name">Camera</span>
+          <span id="online-badge" class="badge bg-secondary-lt">Đang kiểm tra…</span>
+        </div>
+        <div class="nvr-cam-sub d-none d-sm-block"><span id="site-name"></span> · <span id="camera-address">IP: …</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-shrink-0">
+    <select id="language-select" class="form-select form-select-sm" data-language-select style="width:auto" aria-label="Ngôn ngữ">
+      <option value="vi">VI</option><option value="en">EN</option><option value="ja">JA</option>
+      <option value="fr">FR</option><option value="ko">KO</option><option value="es">ES</option>
+    </select>
+    <button id="theme-toggle-btn" type="button" class="nvr-top-btn" onclick="toggleAppTheme()" title="Đổi giao diện Sáng / Tối"><i class="ti ti-sun"></i></button>
+    <button id="logout-btn" type="button" class="nvr-top-btn"><i class="ti ti-logout"></i><span class="d-none d-md-inline">Đăng xuất</span></button>
   </div>
 </header>
+<div id="toast-stack" class="app-toast-stack" aria-live="polite" aria-atomic="true"></div>
+<div id="nvr-rail-backdrop" class="nvr-rail-backdrop" onclick="toggleCameraRail(false)"></div>
 
-<main class="page-wrapper">
-  <div class="page-body"><div class="container-xl">
-    <div id="page-error" class="alert alert-danger d-none"></div>
-    <div id="camera-page" class="d-none">
-      <div class="page-header mb-3">
-        <div class="row align-items-center">
-          <div class="col"><div class="page-pretitle" id="site-name"></div><h2 class="page-title" id="camera-name">Camera</h2><div class="text-secondary small mt-1" id="camera-address"><i class="ti ti-network me-1"></i>IP: Đang tải…</div></div>
-          <div class="col-auto"><span id="online-badge" class="badge bg-secondary-lt">Đang kiểm tra…</span></div>
+<div id="page-error" class="alert alert-danger m-3 d-none"></div>
+
+<main id="camera-page" class="nvr-workspace d-none">
+  <!-- 1. Left Channel Rail -->
+  <aside id="nvr-rail" class="nvr-rail" aria-label="Danh sách camera">
+    <div class="nvr-rail-head">
+      <input id="rail-search" type="search" class="form-control form-control-sm" placeholder="Tìm nhanh camera…" autocomplete="off" />
+    </div>
+    <div id="rail-camera-list" class="nvr-rail-list"></div>
+  </aside>
+
+  <!-- 2. Center Cinema Video + Attached Timeline -->
+  <section class="nvr-center">
+    <div class="nvr-stage-bar">
+      <div class="nvr-mode-pills" role="tablist" aria-label="Chế độ xem">
+        <button id="mode-live-btn" type="button" class="nvr-mode-pill active is-live" onclick="setStageMode('live')"><span class="nvr-live-dot"></span>TRỰC TIẾP</button>
+        <button id="mode-playback-btn" type="button" class="nvr-mode-pill is-playback" onclick="setStageMode('playback')"><i class="ti ti-history"></i>XEM LẠI SỰ KIỆN</button>
+      </div>
+      <div class="d-flex align-items-center gap-2">
+        <button id="reload-live-btn" type="button" class="btn btn-outline-secondary btn-sm" onclick="loadLive().catch(showError)"><i class="ti ti-refresh me-1"></i>Tải lại luồng</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="exportEvents()"><i class="ti ti-download me-1"></i>CSV</button>
+      </div>
+    </div>
+
+    <div class="nvr-viewport">
+      <iframe id="live-player" frameborder="0" allow="autoplay; fullscreen"></iframe>
+      <div id="playback-layer" class="nvr-playback-layer d-none">
+        <div id="playback-media" class="nvr-playback-media">
+          <div class="text-secondary text-center p-4"><i class="ti ti-movie-off fs-1 d-block mb-2"></i>Chọn một sự kiện ở dòng thời gian hoặc danh sách bên phải.</div>
+        </div>
+        <div id="playback-hud" class="nvr-playback-hud">
+          <div id="playback-info" class="d-flex align-items-center gap-2 flex-wrap"></div>
+          <div id="playback-controls" class="d-flex align-items-center gap-2 flex-wrap"></div>
         </div>
       </div>
+    </div>
 
-      <div class="row row-cards">
-        <div class="col-xl-8">
-          <div class="card h-100">
-            <div class="card-header"><h3 class="card-title"><i class="ti ti-live-photo me-2"></i>Hình ảnh trực tiếp</h3></div>
-            <div class="ratio ratio-16x9 bg-dark"><iframe id="live-player" frameborder="0" allow="autoplay; fullscreen"></iframe></div>
-            <div class="card-footer text-secondary small" id="camera-status">Đang kết nối camera…</div>
-          </div>
-        </div>
-        <div class="col-xl-4">
-          <div class="card mb-3" id="ptz-card">
-            <div class="card-header"><h3 class="card-title"><i class="ti ti-arrows-move me-2"></i>Xoay camera</h3></div>
-            <div class="card-body"><div class="ptz-pad">
-              <span></span><button class="btn" onclick="move('up')" aria-label="Lên"><i class="ti ti-chevron-up"></i></button><span></span>
-              <button class="btn" onclick="move('left')" aria-label="Trái"><i class="ti ti-chevron-left"></i></button>
-              <button class="btn btn-outline-danger" onclick="move('stop')" aria-label="Dừng"><i class="ti ti-player-stop"></i></button>
-              <button class="btn" onclick="move('right')" aria-label="Phải"><i class="ti ti-chevron-right"></i></button>
-              <span></span><button class="btn" onclick="move('down')" aria-label="Xuống"><i class="ti ti-chevron-down"></i></button><span></span>
-            </div><div class="input-group mt-3"><select id="ptz-preset" class="form-select"></select><button class="btn btn-outline-primary" onclick="gotoSelectedPreset()">Tới</button></div><div class="d-flex gap-2 mt-2"><button class="btn btn-outline-secondary btn-sm flex-fill" onclick="savePreset()">Lưu preset</button><button id="patrol-button" class="btn btn-outline-primary btn-sm flex-fill" onclick="togglePatrol()">Bắt đầu patrol</button></div></div>
-          </div>
-          <div class="card mb-3" id="talk-card"><div class="card-body text-center">
-            <button id="talk-button" class="btn btn-primary talk-button" type="button"><i class="ti ti-microphone me-2"></i><span>Giữ để nói</span></button>
-            <div class="text-secondary small mt-2">Giữ tối đa 10 giây, thả ra để phát qua loa camera.</div>
-          </div></div>
-          <div class="card mb-3" id="light-card"><div class="card-body">
-            <label class="form-label"><i class="ti ti-bulb me-1"></i>Chế độ đèn</label><select id="camera-light-mode" class="form-select"><option value="auto">Auto</option><option value="on">Bật</option><option value="off">Tắt</option><option value="blink">Nhấp nháy</option></select>
-          </div></div>
-          <div class="card mb-3" id="alarm-card"><div class="card-body">
-            <label class="form-check form-switch m-0"><input id="camera-alarm" class="form-check-input" type="checkbox" /><span class="form-check-label"><i class="ti ti-alarm me-1"></i>Còi / âm thanh cảnh báo</span></label>
-          </div></div>
-          <div class="card"><div class="card-body">
-            <label class="form-check form-switch m-0"><input id="record-person" class="form-check-input" type="checkbox" /><span class="form-check-label"><strong>Lưu video khi phát hiện người</strong><br><span class="text-secondary small">Ảnh sự kiện vẫn được lưu nếu clip gặp lỗi.</span></span></label>
-            <label class="form-label mt-3" for="clip-duration">Thời lượng mỗi clip</label>
-            <select id="clip-duration" class="form-select"><option value="default">Theo cấu hình chung</option><option value="10">10 giây</option><option value="30">30 giây · Pro</option><option value="60">1 phút · Pro</option></select>
-            <div id="clip-duration-note" class="form-hint"></div>
-            <hr class="my-3" />
-            <label class="form-check form-switch m-0"><input id="daily-summary" class="form-check-input" type="checkbox" checked /><span class="form-check-label"><strong>Tự tạo video tóm tắt mỗi đêm</strong><br><span class="text-secondary small">Mỗi đêm hệ thống ghép các cảnh chính của camera này trong ngày hôm trước thành một video ngắn.</span></span></label>
-            <hr class="my-3" />
-            <label class="form-check form-switch m-0"><input id="gate-butler" class="form-check-input" type="checkbox" /><span class="form-check-label"><strong>High security · quản gia cổng</strong><br><span class="text-secondary small">Khi có người đến, camera chào và hỏi qua loa (nói chuyện theo lượt), rồi tóm tắt cho chủ nhà. Quản gia chỉ trò chuyện và báo cáo, không mở được cổng.</span></span></label>
-            <div id="gate-butler-key-row" class="mt-2">
-              <label class="form-label" for="gate-butler-key">Khóa API SchoolsAI của camera này</label>
-              <div class="input-group"><input id="gate-butler-key" class="form-control" type="password" autocomplete="off" placeholder="sk_..." /><button id="gate-butler-key-save" class="btn btn-outline-primary" type="button">Lưu khóa</button></div>
-              <div id="gate-butler-note" class="form-hint"></div>
-            </div>
-          </div></div>
-        </div>
-      </div>
+    <div class="nvr-status-bar">
+      <span id="camera-status" class="text-truncate">Đang kết nối camera…</span>
+      <span class="timeline-legend d-none d-sm-inline-flex"><span>Người</span><span class="vehicle">Phương tiện</span></span>
+    </div>
 
-      <div class="row align-items-center mt-4 mb-3">
-        <div class="col"><h2 class="mb-0">Dòng thời gian</h2><div class="text-secondary">Chọn một đoạn màu để xem sự kiện</div></div>
-        <div class="col-auto d-flex gap-2"><button class="btn btn-outline-secondary btn-sm" onclick="exportEvents()"><i class="ti ti-download me-1"></i>Xuất CSV</button><button class="btn btn-outline-secondary btn-sm" onclick="loadEvents()"><i class="ti ti-refresh me-1"></i>Làm mới</button></div>
-      </div>
-      <div id="event-summary" class="row row-cards mb-3"></div>
-      <div id="events-list" class="card camera-timeline">
-        <div class="card-header gap-3 flex-wrap">
-          <div class="timeline-toolbar">
-            <button class="btn btn-icon btn-ghost-secondary" type="button" onclick="changeTimelineDay(-1)" aria-label="Ngày trước"><i class="ti ti-chevron-left"></i></button>
-            <div class="timeline-picker">
-              <label class="timeline-picker-label" for="timeline-date"><i class="ti ti-calendar-time me-1"></i>Chỉ hiển thị ngày có video</label>
-              <div class="d-flex gap-2">
-                <select id="timeline-date" class="form-select timeline-date" aria-label="Chọn ngày có video"><option>Đang tải…</option></select>
-                <input id="timeline-time" class="form-control timeline-time" type="time" step="60" aria-label="Chọn giờ">
-              </div>
-            </div>
-            <button id="timeline-next" class="btn btn-icon btn-ghost-secondary" type="button" onclick="changeTimelineDay(1)" aria-label="Ngày sau"><i class="ti ti-chevron-right"></i></button>
-            <button class="btn btn-outline-primary" type="button" onclick="goTimelineToday()"><i class="ti ti-clock me-1"></i>Bây giờ</button>
+    <div id="events-list" class="nvr-timeline-dock">
+      <div class="nvr-timeline-bar">
+        <div class="d-flex align-items-center gap-1 flex-wrap">
+          <button id="timeline-prev" class="btn btn-icon btn-sm btn-outline-secondary" type="button" onclick="changeTimelineDay(-1)" aria-label="Ngày trước"><i class="ti ti-chevron-left"></i></button>
+          <select id="timeline-date" class="form-select form-select-sm timeline-date" aria-label="Chọn ngày"></select>
+          <input id="timeline-date-fallback" class="form-control form-control-sm timeline-date d-none" type="date" aria-label="Chọn ngày">
+          <button id="timeline-next" class="btn btn-icon btn-sm btn-outline-secondary" type="button" onclick="changeTimelineDay(1)" aria-label="Ngày sau"><i class="ti ti-chevron-right"></i></button>
+          <input id="timeline-time" class="form-control form-control-sm timeline-time" type="time" step="60" aria-label="Chọn giờ">
+          <button class="btn btn-outline-primary btn-sm" type="button" onclick="goTimelineToday()"><i class="ti ti-clock me-1"></i>Bây giờ</button>
+        </div>
+        <div class="d-flex align-items-center gap-1">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Dịch khung giờ">
+            <button id="timeline-pan-left" class="btn btn-outline-secondary" type="button" onclick="panTimelineWindow(-1)" title="Trượt về khung giờ trước"><i class="ti ti-chevrons-left"></i></button>
+            <button id="timeline-pan-right" class="btn btn-outline-secondary" type="button" onclick="panTimelineWindow(1)" title="Trượt sang khung giờ sau"><i class="ti ti-chevrons-right"></i></button>
           </div>
           <div class="timeline-zoom" aria-label="Thu phóng dòng thời gian">
             <button id="timeline-zoom-out" class="btn btn-icon btn-sm" type="button" onclick="changeTimelineZoom(-1)" aria-label="Thu nhỏ timeline"><i class="ti ti-minus"></i></button>
             <span id="timeline-zoom-label" class="timeline-zoom-label">3 giờ</span>
             <button id="timeline-zoom-in" class="btn btn-icon btn-sm" type="button" onclick="changeTimelineZoom(1)" aria-label="Phóng to timeline"><i class="ti ti-plus"></i></button>
           </div>
-          <div class="timeline-legend ms-md-auto"><span>Người</span><span class="vehicle">Phương tiện</span></div>
+          <button class="btn btn-icon btn-sm btn-outline-secondary" type="button" onclick="loadEvents().catch(showError)" title="Làm mới sự kiện"><i class="ti ti-refresh"></i></button>
         </div>
-        <div class="timeline-scroll" id="timeline-scroll">
-          <div class="timeline-stage" id="timeline-stage" role="slider" tabindex="0" aria-label="Dòng thời gian 24 giờ" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="0">
-            <div class="timeline-hours" id="timeline-hours"></div>
-            <div class="timeline-lane" id="timeline-lane"></div>
-            <div class="timeline-now d-none" id="timeline-now"></div>
-            <div class="timeline-playhead" id="timeline-playhead"></div>
-            <div class="timeline-playhead-label" id="timeline-playhead-label">00:00</div>
-          </div>
-        </div>
-        <div class="card-footer py-2 text-secondary small"><i class="ti ti-info-circle me-1"></i>Dùng nút − / + để xem toàn ngày hoặc phóng to từng clip sự kiện.</div>
       </div>
-      <div id="event-viewer" class="mt-3"></div>
-      <div id="events-empty" class="card card-body text-center text-secondary py-5 d-none"><i class="ti ti-bell-off fs-1 mb-2"></i>Camera này chưa có sự kiện.</div>
-
-      <div class="card mt-4">
-        <div class="card-header"><h3 class="card-title"><i class="ti ti-settings me-2"></i>Quản lý camera</h3></div>
-        <div class="card-body">
-          <form id="camera-name-form" class="row g-2 align-items-end">
-            <div class="col-md"><label class="form-label">Tên hiển thị</label><input id="camera-name-input" class="form-control" maxlength="120" required></div>
-            <div class="col-md-auto"><button class="btn btn-primary" type="submit">Lưu tên</button></div>
-          </form>
-          <hr class="my-4">
-          <form id="camera-config-form" class="row g-3">
-            <div class="col-12"><h4 class="mb-0">Kết nối RTSP / ONVIF</h4><div class="text-secondary small">Hiển thị đầy đủ cấu hình đang lưu trên máy tại site. Dữ liệu được truyền qua kết nối HTTPS bảo mật.</div></div>
-            <div class="col-md-6"><label class="form-label">IP hoặc hostname</label><input id="config-ip" class="form-control" placeholder="192.168.2.23" required></div>
-            <div class="col-md-6"><label class="form-label">Tài khoản camera</label><input id="config-username" class="form-control" autocomplete="username" required></div>
-            <div class="col-md-6"><label class="form-label">Mật khẩu camera</label><input id="config-password" type="text" class="form-control" autocomplete="off" required><div class="form-hint">Mật khẩu đang lưu trên máy site được hiển thị đầy đủ tại đây.</div></div>
-            <div class="col-md-2"><label class="form-label">Cổng RTSP</label><input id="config-rtsp-port" type="number" min="1" max="65535" class="form-control" value="554" required></div>
-            <div class="col-md-4"><label class="form-label">Đường dẫn RTSP</label><input id="config-rtsp-path" class="form-control" value="/stream1" required></div>
-            <div class="col-md-3"><label class="form-label">Cổng ONVIF</label><input id="config-onvif-port" type="number" min="1" max="65535" class="form-control" value="2020" required></div>
-            <div class="col-12 d-flex align-items-center gap-3"><button id="save-camera-config" class="btn btn-primary" type="submit"><i class="ti ti-device-floppy me-1"></i>Lưu và kết nối lại</button><span id="camera-config-status" class="text-secondary small"></span></div>
-          </form>
-          <hr class="my-4">
-          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-            <div><h4 class="mb-0">Thông tin & khả năng ONVIF</h4><div class="text-secondary small">Đọc trực tiếp từ camera; không hiển thị mật khẩu hay thông tin xác thực.</div></div>
-            <button id="refresh-onvif" class="btn btn-outline-secondary btn-sm" type="button"><i class="ti ti-refresh me-1"></i>Đọc lại</button>
-          </div>
-          <div id="onvif-summary" class="text-secondary small">Đang đọc cấu hình ONVIF…</div>
-          <div id="onvif-details" class="mt-3"></div>
+      <div class="timeline-scroll" id="timeline-scroll">
+        <div class="timeline-stage" id="timeline-stage" role="slider" tabindex="0" aria-label="Dòng thời gian 24 giờ" aria-valuemin="0" aria-valuemax="1439" aria-valuenow="0">
+          <div class="timeline-hours" id="timeline-hours"></div>
+          <div class="timeline-lane" id="timeline-lane"></div>
+          <div class="timeline-now d-none" id="timeline-now"></div>
+          <div class="timeline-playhead" id="timeline-playhead"></div>
+          <div class="timeline-playhead-label" id="timeline-playhead-label">00:00</div>
         </div>
-        <div class="card-footer"><button id="delete-camera" class="btn btn-outline-danger" type="button"><i class="ti ti-trash me-1"></i>Xóa camera và toàn bộ sự kiện</button></div>
       </div>
     </div>
-  </div></div>
+  </section>
+
+  <!-- 3. Right Tabbed Inspector (Events | Controls | Settings) -->
+  <aside class="nvr-inspector">
+    <div class="nvr-inspector-tabs" role="tablist">
+      <button type="button" class="nvr-inspector-tab active" data-inspector-tab="events"><i class="ti ti-bell"></i><span>Sự kiện</span></button>
+      <button type="button" class="nvr-inspector-tab" data-inspector-tab="controls"><i class="ti ti-arrows-move"></i><span>Điều khiển</span></button>
+      <button type="button" class="nvr-inspector-tab" data-inspector-tab="settings"><i class="ti ti-settings"></i><span>Cài đặt</span></button>
+    </div>
+
+    <div class="nvr-inspector-body">
+      <!-- Panel 1: Events Feed -->
+      <div class="nvr-panel active" data-inspector-panel="events">
+        <div id="event-summary" class="nvr-stats-strip"></div>
+        <div id="events-truncated-note" class="alert alert-warning py-2 small d-none"></div>
+        <div id="cluster-box" class="nvr-block d-none">
+          <div class="nvr-block-title"><i class="ti ti-stack-2"></i>Cụm sự kiện đang chọn</div>
+          <div id="cluster-pills" class="cluster-pills"></div>
+        </div>
+        <div id="event-feed-list" class="event-feed-list"></div>
+        <div id="events-empty" class="text-center text-secondary py-5 d-none"><i class="ti ti-bell-off fs-1 d-block mb-2"></i>Không có sự kiện trong ngày đang chọn.</div>
+      </div>
+
+      <!-- Panel 2: Live Controls -->
+      <div class="nvr-panel" data-inspector-panel="controls">
+        <div id="ptz-card" class="nvr-block">
+          <div class="nvr-block-title"><i class="ti ti-arrows-move"></i>Xoay camera (PTZ)</div>
+          <div class="ptz-pad">
+            <span></span><button class="btn btn-outline-secondary" onclick="move('up')" aria-label="Lên"><i class="ti ti-chevron-up"></i></button><span></span>
+            <button class="btn btn-outline-secondary" onclick="move('left')" aria-label="Trái"><i class="ti ti-chevron-left"></i></button>
+            <button class="btn btn-outline-danger" onclick="move('stop')" aria-label="Dừng"><i class="ti ti-player-stop"></i></button>
+            <button class="btn btn-outline-secondary" onclick="move('right')" aria-label="Phải"><i class="ti ti-chevron-right"></i></button>
+            <span></span><button class="btn btn-outline-secondary" onclick="move('down')" aria-label="Xuống"><i class="ti ti-chevron-down"></i></button><span></span>
+          </div>
+          <div class="input-group input-group-sm mt-3"><select id="ptz-preset" class="form-select"></select><button class="btn btn-outline-primary" onclick="gotoSelectedPreset()">Tới</button></div>
+          <div class="d-flex gap-2 mt-2"><button class="btn btn-outline-secondary btn-sm flex-fill" onclick="savePreset()">Lưu preset</button><button id="patrol-button" class="btn btn-outline-primary btn-sm flex-fill" onclick="togglePatrol()">Bắt đầu patrol</button></div>
+        </div>
+
+        <div id="talk-card" class="nvr-block text-center">
+          <div class="nvr-block-title justify-content-center"><i class="ti ti-microphone"></i>Đàm thoại 2 chiều</div>
+          <button id="talk-button" class="btn btn-primary talk-button w-100" type="button"><i class="ti ti-microphone me-2"></i><span>Giữ để nói</span></button>
+          <div class="text-secondary small mt-2">Giữ tối đa 10 giây, thả ra để phát qua loa camera.</div>
+        </div>
+
+        <div id="light-card" class="nvr-block">
+          <div class="nvr-block-title"><i class="ti ti-bulb"></i>Đèn camera</div>
+          <select id="camera-light-mode" class="form-select form-select-sm"><option value="auto">Auto</option><option value="on">Bật</option><option value="off">Tắt</option><option value="blink">Nhấp nháy</option></select>
+        </div>
+
+        <div id="alarm-card" class="nvr-block">
+          <label class="form-check form-switch m-0"><input id="camera-alarm" class="form-check-input" type="checkbox" /><span class="form-check-label fw-semibold"><i class="ti ti-alarm me-1"></i>Còi / âm thanh cảnh báo</span></label>
+        </div>
+
+        <div id="no-controls-note" class="text-secondary text-center py-4 small d-none">
+          <i class="ti ti-video fs-1 d-block mb-2 opacity-50"></i>
+          Camera / kênh NVR này không hỗ trợ điều khiển PTZ, loa hoặc đèn qua ONVIF.
+        </div>
+      </div>
+
+      <!-- Panel 3: Settings & Management -->
+      <div class="nvr-panel" data-inspector-panel="settings">
+        <div class="nvr-block">
+          <div class="nvr-block-title"><i class="ti ti-movie"></i>Ghi hình &amp; AI</div>
+          <label class="form-check form-switch mb-3"><input id="record-person" class="form-check-input" type="checkbox" /><span class="form-check-label"><strong>Lưu video khi có người</strong><br><span class="text-secondary small">Ảnh sự kiện vẫn lưu nếu clip lỗi.</span></span></label>
+          <div class="mb-3">
+            <label class="form-label small mb-1" for="clip-duration">Thời lượng mỗi clip</label>
+            <select id="clip-duration" class="form-select form-select-sm"><option value="default">Theo cấu hình chung</option><option value="10">10 giây</option><option value="30">30 giây · Pro</option><option value="60">1 phút · Pro</option></select>
+            <div id="clip-duration-note" class="form-hint"></div>
+          </div>
+          <label class="form-check form-switch mb-3"><input id="daily-summary" class="form-check-input" type="checkbox" checked /><span class="form-check-label"><strong>Video tóm tắt mỗi đêm</strong><br><span class="text-secondary small">Tự ghép cảnh chính của camera trong ngày hôm trước.</span></span></label>
+          <hr class="my-3" />
+          <label class="form-check form-switch mb-2"><input id="gate-butler" class="form-check-input" type="checkbox" /><span class="form-check-label"><strong>High security · quản gia cổng</strong><br><span class="text-secondary small">Chào &amp; hỏi khách qua loa theo lượt rồi tóm tắt cho chủ nhà.</span></span></label>
+          <div id="gate-butler-key-row">
+            <label class="form-label small mb-1" for="gate-butler-key">Khóa API SchoolsAI</label>
+            <div class="input-group input-group-sm"><input id="gate-butler-key" class="form-control" type="password" autocomplete="off" placeholder="sk_..." /><button id="gate-butler-key-save" class="btn btn-outline-primary" type="button">Lưu</button></div>
+            <div id="gate-butler-note" class="form-hint"></div>
+          </div>
+        </div>
+
+        <div class="nvr-block">
+          <div class="nvr-block-title"><i class="ti ti-pencil"></i>Tên hiển thị</div>
+          <form id="camera-name-form" class="input-group input-group-sm">
+            <input id="camera-name-input" class="form-control" maxlength="120" required>
+            <button class="btn btn-primary" type="submit">Lưu</button>
+          </form>
+        </div>
+
+        <div class="nvr-block">
+          <div class="nvr-block-title"><i class="ti ti-network"></i>Kết nối RTSP / ONVIF</div>
+          <form id="camera-config-form" class="d-flex flex-column gap-2">
+            <div><label class="form-label small mb-1">IP hoặc hostname</label><input id="config-ip" class="form-control form-control-sm" placeholder="192.168.2.23" required></div>
+            <div><label class="form-label small mb-1">Tài khoản camera</label><input id="config-username" class="form-control form-control-sm" autocomplete="username" required></div>
+            <div>
+              <label class="form-label small mb-1">Mật khẩu camera</label>
+              <div class="input-group input-group-sm">
+                <input id="config-password" type="password" class="form-control" autocomplete="off" required>
+                <button id="toggle-config-password" type="button" class="btn btn-outline-secondary" aria-label="Hiện mật khẩu"><i class="ti ti-eye"></i></button>
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label small mb-1">Cổng RTSP</label><input id="config-rtsp-port" type="number" min="1" max="65535" class="form-control form-control-sm" value="554" required></div>
+              <div class="col-6"><label class="form-label small mb-1">Cổng ONVIF</label><input id="config-onvif-port" type="number" min="1" max="65535" class="form-control form-control-sm" value="2020" required></div>
+            </div>
+            <div><label class="form-label small mb-1">Đường dẫn RTSP</label><input id="config-rtsp-path" class="form-control form-control-sm" value="/stream1" required></div>
+            <button id="save-camera-config" class="btn btn-primary btn-sm mt-1" type="submit"><i class="ti ti-device-floppy me-1"></i>Lưu &amp; kết nối lại</button>
+            <div id="camera-config-status" class="text-secondary small"></div>
+          </form>
+        </div>
+
+        <div class="nvr-block">
+          <div class="d-flex align-items-center justify-content-between mb-2">
+            <div class="nvr-block-title mb-0"><i class="ti ti-cpu"></i>Thông tin ONVIF</div>
+            <button id="refresh-onvif" class="btn btn-outline-secondary btn-sm py-0 px-2" type="button"><i class="ti ti-refresh"></i></button>
+          </div>
+          <div id="onvif-summary" class="text-secondary small">Đang đọc cấu hình ONVIF…</div>
+          <div id="onvif-details" class="mt-2"></div>
+        </div>
+
+        <div class="nvr-block border-danger" style="border-color:rgba(239,68,68,.38) !important">
+          <div class="nvr-block-title text-danger"><i class="ti ti-alert-triangle"></i>Vùng nguy hiểm</div>
+          <p class="text-secondary small mb-2">Xóa vĩnh viễn camera và toàn bộ ảnh, video sự kiện liên quan.</p>
+          <button id="delete-camera" class="btn btn-danger btn-sm w-100" type="button"><i class="ti ti-trash me-1"></i>Xóa camera và toàn bộ sự kiện</button>
+        </div>
+      </div>
+    </div>
+  </aside>
 </main>
+
 <div id="timeline-preview" class="timeline-preview" role="tooltip" aria-hidden="true"></div>
 
-<script src="/ui-translations.js?v=20261114-3"></script>
-<script src="/ui-i18n-fallback.js?v=20261114-3"></script>
+<script src="/ui-translations.js?v=20261202-1"></script>
+<script src="/ui-i18n-fallback.js?v=20261202-1"></script>
 <script>
 const API_KEY_STORAGE = 'cameraaiwork_logged_in';
 localStorage.removeItem('cameraaiwork_api_key');
@@ -201,6 +609,7 @@ const getApiKey = () => localStorage.getItem(API_KEY_STORAGE);
 const params = new URLSearchParams(location.search);
 const siteId = params.get('site');
 const cameraId = params.get('camera');
+let allCameras = [];
 let camera = null;
 let mediaRecorder = null;
 let talkChunks = [];
@@ -219,10 +628,109 @@ let timelineViewStartMinutes = Math.max(0, new Date().getHours() * 60 + new Date
 let timelineCursorMinutes = new Date().getHours() * 60 + new Date().getMinutes();
 let timelinePreviewRequest = 0;
 let timelineVideoDays = [];
+let activeClusterEventIds = [];
+let stageMode = 'live';
 
 function escapeHtml(value) {
   return String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+
+function showToast(message, variant = 'success') {
+  const stack = document.getElementById('toast-stack');
+  if (!stack || !message) return;
+  const text = typeof window.uiText === 'function' ? window.uiText(String(message)) : String(message);
+  const iconMap = { success: 'ti-circle-check', danger: 'ti-alert-circle', warning: 'ti-alert-triangle', info: 'ti-info-circle' };
+  const toast = document.createElement('div');
+  toast.className = `app-toast is-${variant}`;
+  toast.setAttribute('role', variant === 'danger' ? 'alert' : 'status');
+  toast.innerHTML = `<i class="ti ${iconMap[variant] || 'ti-info-circle'} app-toast-icon"></i><div class="flex-fill">${escapeHtml(text)}</div><button type="button" class="btn-close btn-sm" aria-label="Đóng"></button>`;
+  const remove = () => toast.remove();
+  toast.querySelector('.btn-close').addEventListener('click', remove);
+  stack.appendChild(toast);
+  setTimeout(remove, variant === 'danger' ? 6000 : 3600);
+}
+
+function applyAppTheme(theme) {
+  const resolved = theme === 'light' ? 'light' : 'dark';
+  document.body.dataset.appTheme = resolved;
+  const btn = document.getElementById('theme-toggle-btn');
+  if (btn) {
+    btn.innerHTML = resolved === 'dark' ? '<i class="ti ti-sun"></i>' : '<i class="ti ti-moon"></i>';
+    btn.title = resolved === 'dark' ? 'Chuyển sang giao diện Sáng' : 'Chuyển sang giao diện Tối';
+  }
+  try { localStorage.setItem('cameraaiwork_theme', resolved); } catch (_) {}
+}
+function toggleAppTheme() { applyAppTheme(document.body.dataset.appTheme === 'light' ? 'dark' : 'light'); }
+try { applyAppTheme(localStorage.getItem('cameraaiwork_theme') || 'dark'); } catch (_) { applyAppTheme('dark'); }
+
+function toggleCameraRail(force) {
+  const isNarrow = window.matchMedia('(max-width: 1199.98px)').matches;
+  if (isNarrow) {
+    const rail = document.getElementById('nvr-rail');
+    const open = typeof force === 'boolean' ? force : !rail.classList.contains('open');
+    rail.classList.toggle('open', open);
+    document.getElementById('nvr-rail-backdrop')?.classList.toggle('open', open);
+  } else {
+    document.getElementById('camera-page')?.classList.toggle('rail-collapsed');
+  }
+}
+
+function setStageMode(mode) {
+  stageMode = mode === 'playback' ? 'playback' : 'live';
+  const isPlayback = stageMode === 'playback';
+  document.getElementById('mode-live-btn')?.classList.toggle('active', !isPlayback);
+  document.getElementById('mode-playback-btn')?.classList.toggle('active', isPlayback);
+  document.getElementById('playback-layer')?.classList.toggle('d-none', !isPlayback);
+  document.getElementById('reload-live-btn')?.classList.toggle('d-none', isPlayback);
+  if (!isPlayback) {
+    const video = document.querySelector('#playback-media video');
+    if (video) video.pause();
+  } else if (!selectedEventId && timelineEvents.length) {
+    selectTimelineEvent(timelineEvents[0].id, true, false);
+  }
+}
+
+// Language switcher synced with dashboard preference
+(() => {
+  const select = document.getElementById('language-select');
+  if (!select) return;
+  const key = 'cameraaiwork_docs_language';
+  const current = localStorage.getItem(key) || document.documentElement.lang || 'vi';
+  if ([...select.options].some(o => o.value === current)) select.value = current;
+  select.addEventListener('change', () => {
+    const lang = select.value;
+    localStorage.setItem(key, lang);
+    document.documentElement.lang = lang;
+    window.applyLegacyTranslations?.();
+    if (camera) {
+      renderTimeline();
+      renderEventFeedList();
+      if (selectedEventId) {
+        const activeEv = timelineEvents.find(item => String(item.id) === String(selectedEventId));
+        if (activeEv) renderPlaybackStage(activeEv);
+      }
+      window.applyLegacyTranslations?.();
+    }
+  });
+})();
+
+// Right Inspector Tabs
+document.querySelectorAll('[data-inspector-tab]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.inspectorTab;
+    document.querySelectorAll('[data-inspector-tab]').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('[data-inspector-panel]').forEach(p => p.classList.toggle('active', p.dataset.inspectorPanel === target));
+  });
+});
+
+document.getElementById('toggle-config-password')?.addEventListener('click', event => {
+  const input = document.getElementById('config-password');
+  const icon = event.currentTarget.querySelector('i');
+  if (!input) return;
+  const showing = input.type === 'text';
+  input.type = showing ? 'password' : 'text';
+  if (icon) icon.className = `ti ${showing ? 'ti-eye' : 'ti-eye-off'}`;
+});
 
 async function apiResponse(path, options = {}) {
   const response = await fetch(path, {
@@ -235,27 +743,46 @@ async function apiResponse(path, options = {}) {
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
   return {data, response};
 }
-
-async function api(path, options = {}) {
-  return (await apiResponse(path, options)).data;
-}
-
-function endpoint(name) {
-  return `/api/cameras/${encodeURIComponent(siteId)}/${encodeURIComponent(cameraId)}/${name}`;
-}
-
+async function api(path, options = {}) { return (await apiResponse(path, options)).data; }
+function endpoint(name) { return `/api/cameras/${encodeURIComponent(siteId)}/${encodeURIComponent(cameraId)}/${name}`; }
 function showError(error) {
   const box = document.getElementById('page-error');
   box.textContent = error.message || String(error);
   box.classList.remove('d-none');
+  showToast(error.message || String(error), 'danger');
 }
+
+function renderChannelRail(filter = '') {
+  const list = document.getElementById('rail-camera-list');
+  if (!list) return;
+  const q = filter.trim().toLowerCase();
+  const bySite = new Map();
+  allCameras.forEach(c => {
+    const hay = `${c.cameraName || ''} ${c.cameraId || ''} ${c.siteName || ''} ${c.siteId || ''}`.toLowerCase();
+    if (q && !hay.includes(q)) return;
+    const siteLabel = c.siteName || c.siteId;
+    if (!bySite.has(siteLabel)) bySite.set(siteLabel, []);
+    bySite.get(siteLabel).push(c);
+  });
+  list.innerHTML = [...bySite.entries()].map(([siteLabel, cams]) =>
+    `<div class="nvr-rail-group">${escapeHtml(siteLabel)} (${cams.length})</div>` +
+    cams.map(c => {
+      const active = c.siteId === siteId && c.cameraId === cameraId;
+      const href = `/camera?${new URLSearchParams({ site: c.siteId, camera: c.cameraId })}`;
+      return `<a href="${escapeHtml(href)}" class="nvr-channel-item ${active ? 'active' : ''}"><i class="ti ti-video"></i><span class="text-truncate">${escapeHtml(c.cameraName || c.cameraId)}</span></a>`;
+    }).join('')
+  ).join('') || '<div class="text-secondary small p-3 text-center">Không tìm thấy camera.</div>';
+}
+document.getElementById('rail-search')?.addEventListener('input', event => renderChannelRail(event.currentTarget.value));
 
 async function init() {
   if (!getApiKey()) return location.replace('/');
   if (!siteId || !cameraId) throw new Error('Thiếu thông tin camera trong đường dẫn.');
   const [cameras, account] = await Promise.all([api('/api/cameras'), api('/api/settings/account')]);
+  allCameras = cameras;
   camera = cameras.find(c => c.siteId === siteId && c.cameraId === cameraId);
   if (!camera) throw new Error('Không tìm thấy camera hoặc tài khoản không có quyền truy cập.');
+  renderChannelRail();
   document.title = `${camera.cameraName || camera.cameraId} · CameraAIWork`;
   document.getElementById('site-name').textContent = camera.siteName || camera.siteId;
   document.getElementById('camera-name').textContent = camera.cameraName || camera.cameraId;
@@ -266,34 +793,31 @@ async function init() {
   const duration = document.getElementById('clip-duration');
   duration.value = camera.clipDurationOverrideSeconds == null ? 'default' : String(camera.clipDurationOverrideSeconds);
   [...duration.options].forEach(option => { option.disabled = option.value !== 'default' && !account.limits.clipDurations.includes(Number(option.value)); });
-  document.getElementById('clip-duration-note').textContent = `Cấu hình chung hiện tại: ${account.clipDurationSeconds || 10} giây. Chọn giá trị khác để ghi đè riêng camera này.`;
+  document.getElementById('clip-duration-note').textContent = `Cấu hình chung: ${account.clipDurationSeconds || 10} giây.`;
   document.getElementById('camera-page').classList.remove('d-none');
-  // Give the live player first access to the network. Event thumbnails can be
-  // numerous and previously competed with the MSE WebSocket during startup.
   await loadLive();
   await loadVideoDays();
   void Promise.all([loadControls(), loadEvents(), loadCameraConfig(), loadOnvif()]).catch(showError);
 }
 
 function capabilityBadge(enabled, label) {
-  return `<span class="badge ${enabled ? 'bg-green-lt' : 'bg-secondary-lt'} me-1 mb-1">${escapeHtml(label)}: ${enabled ? 'Có' : 'Không'}</span>`;
+  return `<span class="badge ${enabled ? 'bg-green-lt' : 'bg-secondary-lt'} me-1 mb-1">${escapeHtml(uiText(label))}: ${escapeHtml(uiText(enabled ? 'Có' : 'Không'))}</span>`;
 }
-
 function onvifSection(title, value) {
   if (value == null || (Array.isArray(value) && !value.length) || (typeof value === 'object' && !Array.isArray(value) && !Object.keys(value).length)) return '';
-  return `<details class="border rounded p-2 mb-2"><summary class="fw-semibold">${escapeHtml(title)}</summary><pre class="small mt-2 mb-0 text-wrap">${escapeHtml(JSON.stringify(value, null, 2))}</pre></details>`;
+  return `<details class="border rounded p-2 mb-2"><summary class="fw-semibold small">${escapeHtml(title)}</summary><pre class="small mt-2 mb-0 text-wrap">${escapeHtml(JSON.stringify(value, null, 2))}</pre></details>`;
 }
 
 async function loadOnvif(refresh = false) {
   const button = document.getElementById('refresh-onvif');
   button.disabled = true;
-  document.getElementById('onvif-summary').textContent = 'Đang đọc cấu hình ONVIF trực tiếp từ camera…';
+  document.getElementById('onvif-summary').textContent = 'Đang đọc cấu hình ONVIF…';
   try {
     const value = await api(`${endpoint('onvif')}${refresh ? '?refresh=1' : ''}`);
     const info = value.deviceInformation || {};
     const caps = value.capabilities || {};
     const name = [info.manufacturer, info.model].filter(Boolean).join(' ') || 'Camera ONVIF';
-    document.getElementById('onvif-summary').innerHTML = `<strong>${escapeHtml(name)}</strong>${info.firmwareVersion ? ` · Firmware ${escapeHtml(info.firmwareVersion)}` : ''}<div class="mt-2">${capabilityBadge(caps.ptz,'PTZ')}${capabilityBadge(caps.audioInput,'Micro camera')}${capabilityBadge(caps.talk,'Loa/đàm thoại')}${capabilityBadge(caps.light,'Đèn')}${capabilityBadge(caps.alarm,'Relay/còi')}</div>`;
+    document.getElementById('onvif-summary').innerHTML = `<strong>${escapeHtml(name)}</strong>${info.firmwareVersion ? ` · FW ${escapeHtml(info.firmwareVersion)}` : ''}<div class="mt-2">${capabilityBadge(caps.ptz,'PTZ')}${capabilityBadge(caps.audioInput,'Micro')}${capabilityBadge(caps.talk,'Loa')}${capabilityBadge(caps.light,'Đèn')}${capabilityBadge(caps.alarm,'Còi')}</div>`;
     document.getElementById('onvif-details').innerHTML = [
       onvifSection('Thiết bị', value.deviceInformation),
       onvifSection(`Media profiles (${value.profiles?.length || 0})`, value.profiles),
@@ -301,33 +825,32 @@ async function loadOnvif(refresh = false) {
       onvifSection('Đầu ra âm thanh', value.audioOutputs),
       onvifSection('Cấu hình hình ảnh', value.imaging),
       onvifSection('Preset PTZ', value.presets),
-      onvifSection('Capability ONVIF đầy đủ', caps.onvif),
-    ].join('') || '<div class="text-secondary small">Camera không trả về chi tiết bổ sung.</div>';
+      onvifSection('Capability ONVIF', caps.onvif),
+    ].join('') || '<div class="text-secondary small">Không có chi tiết bổ sung.</div>';
   } catch (error) {
     document.getElementById('onvif-summary').textContent = error.message;
     document.getElementById('onvif-details').innerHTML = '';
   } finally { button.disabled = false; }
 }
-
 document.getElementById('refresh-onvif').addEventListener('click', () => loadOnvif(true));
 
 async function loadCameraConfig() {
   const value = await api(endpoint('config'));
-  document.getElementById('camera-address').innerHTML = `<i class="ti ti-network me-1"></i>IP: ${escapeHtml(value.ip || 'Chưa cấu hình')}`;
+  document.getElementById('camera-address').textContent = `IP: ${value.ip || uiText('Chưa cấu hình')}`;
   document.getElementById('config-ip').value = value.ip || '';
   document.getElementById('config-username').value = value.username || '';
   document.getElementById('config-password').value = value.password || '';
   document.getElementById('config-onvif-port').value = value.onvifPort || 2020;
   document.getElementById('config-rtsp-port').value = value.rtspPort || 554;
   document.getElementById('config-rtsp-path').value = value.rtspPath || '/stream1';
-  document.getElementById('camera-config-status').textContent = value.hasPassword ? 'Đã tải đầy đủ cấu hình từ máy site.' : 'Chưa có mật khẩu.';
+  document.getElementById('camera-config-status').textContent = value.hasPassword ? 'Đã tải cấu hình từ máy site.' : 'Chưa có mật khẩu.';
 }
 
 async function loadLive() {
   const live = await api(endpoint('live'), {method:'POST'});
   const player = document.getElementById('live-player');
   player.addEventListener('load', () => {
-    document.getElementById('camera-status').textContent = 'Đã mở trình phát, đang nhận hình ảnh từ camera…';
+    document.getElementById('camera-status').textContent = 'Đang phát luồng trực tiếp từ camera.';
   }, {once:true});
   player.src = live.url;
 }
@@ -338,47 +861,48 @@ async function loadControls() {
     document.getElementById('ptz-card').classList.toggle('d-none', !controls.ptz);
     document.getElementById('talk-card').classList.toggle('d-none', !controls.talk);
     document.getElementById('light-card').classList.toggle('d-none', !controls.light);
+    document.getElementById('alarm-card').classList.toggle('d-none', !controls.alarm);
+    const hasAnyControl = Boolean(controls.ptz || controls.talk || controls.light || controls.alarm);
+    document.getElementById('no-controls-note')?.classList.toggle('d-none', hasAnyControl);
     const lightMode = document.getElementById('camera-light-mode');
     if (!controls.lightModes?.length) lightMode.innerHTML='<option value="on">Bật</option><option value="off">Tắt</option>';
     lightMode.value = controls.lightMode || (typeof controls.lightOn === 'boolean' ? (controls.lightOn ? 'on' : 'off') : 'auto');
     const presets = Object.entries(controls.presets || {}).map(([token,value])=>({token,name:value?.name||value?.Name||token}));
     document.getElementById('ptz-preset').innerHTML = presets.map(p=>`<option value="${escapeHtml(p.token)}">${escapeHtml(p.name)}</option>`).join('');
     const patrolButton=document.getElementById('patrol-button'); patrolButton.dataset.active=String(Boolean(controls.patrol?.active)); patrolButton.textContent=controls.patrol?.active?'Dừng patrol':'Bắt đầu patrol';
-    document.getElementById('alarm-card').classList.toggle('d-none', !controls.alarm);
     if(typeof controls.alarmOn==='boolean') document.getElementById('camera-alarm').checked=controls.alarmOn;
     const badge = document.getElementById('online-badge');
     badge.className = `badge ${controls.online ? 'bg-green-lt' : 'bg-red-lt'}`;
-    badge.textContent = controls.online ? 'Đang trực tuyến' : 'Ngoại tuyến';
+    badge.textContent = controls.online ? 'Online' : 'Offline';
     document.getElementById('camera-status').textContent = controls.online ? 'Camera đã kết nối qua relay.' : 'Không kết nối được chức năng điều khiển camera.';
   } catch (error) {
-    document.getElementById('online-badge').textContent = 'Không rõ trạng thái';
-    document.getElementById('camera-status').textContent = `Không tải được chức năng điều khiển: ${error.message}`;
+    document.getElementById('online-badge').textContent = 'Không rõ';
+    document.getElementById('camera-status').textContent = `Không tải được điều khiển: ${error.message}`;
   }
 }
 
 async function move(direction) {
   try { await api(endpoint('ptz'), {method:'POST', body:JSON.stringify({direction})}); }
-  catch (error) { document.getElementById('camera-status').textContent = error.message; }
+  catch (error) { document.getElementById('camera-status').textContent = error.message; showToast(error.message, 'danger'); }
 }
 
 document.getElementById('camera-light-mode').addEventListener('change', async event => {
   const input = event.currentTarget; input.disabled = true;
   try {
     await api(endpoint('controls'), {method:'POST', body:JSON.stringify({lightMode:input.value})});
-    document.getElementById('camera-status').textContent=`Đã chuyển đèn sang ${input.options[input.selectedIndex].text}.`;
-  }
-  catch (error) { await loadControls(); document.getElementById('camera-status').textContent=error.message; }
+    showToast(`Đã chuyển đèn sang ${input.options[input.selectedIndex].text}.`);
+  } catch (error) { await loadControls(); showToast(error.message, 'danger'); }
   finally { input.disabled=false; }
 });
 
-async function gotoSelectedPreset(){const preset=document.getElementById('ptz-preset').value;if(preset)await api(endpoint('ptz'),{method:'POST',body:JSON.stringify({action:'gotoPreset',preset})});}
-async function savePreset(){const name=prompt(uiText('Tên preset mới:'));if(!name)return;await api(endpoint('ptz'),{method:'POST',body:JSON.stringify({action:'setPreset',name})});await loadControls();}
-async function togglePatrol(){const button=document.getElementById('patrol-button');const active=button.dataset.active==='true';const presets=[...document.getElementById('ptz-preset').options].map(o=>o.value);try{await api(endpoint('ptz'),{method:'POST',body:JSON.stringify(active?{action:'stopPatrol'}:{action:'startPatrol',presets,intervalSeconds:15})});await loadControls();}catch(error){document.getElementById('camera-status').textContent=error.message;}}
+async function gotoSelectedPreset(){const preset=document.getElementById('ptz-preset').value;if(preset){try{await api(endpoint('ptz'),{method:'POST',body:JSON.stringify({action:'gotoPreset',preset})});showToast('Đã xoay tới preset.');}catch(e){showToast(e.message,'danger');}}}
+async function savePreset(){const name=prompt(uiText('Tên preset mới:'));if(!name)return;try{await api(endpoint('ptz'),{method:'POST',body:JSON.stringify({action:'setPreset',name})});await loadControls();showToast(`Đã lưu preset "${name}".`);}catch(e){showToast(e.message,'danger');}}
+async function togglePatrol(){const button=document.getElementById('patrol-button');const active=button.dataset.active==='true';const presets=[...document.getElementById('ptz-preset').options].map(o=>o.value);try{await api(endpoint('ptz'),{method:'POST',body:JSON.stringify(active?{action:'stopPatrol'}:{action:'startPatrol',presets,intervalSeconds:15})});await loadControls();showToast(active?'Đã dừng patrol.':'Đã bắt đầu patrol.');}catch(error){showToast(error.message,'danger');}}
 
 document.getElementById('camera-alarm').addEventListener('change', async event => {
   const input = event.currentTarget; input.disabled = true;
-  try { await api(endpoint('controls'), {method:'POST', body:JSON.stringify({alarm:input.checked})}); }
-  catch (error) { input.checked=!input.checked; document.getElementById('camera-status').textContent=error.message; }
+  try { await api(endpoint('controls'), {method:'POST', body:JSON.stringify({alarm:input.checked})}); showToast(input.checked ? 'Đã bật còi cảnh báo.' : 'Đã tắt còi cảnh báo.'); }
+  catch (error) { input.checked=!input.checked; showToast(error.message, 'danger'); }
   finally { input.disabled=false; }
 });
 
@@ -386,14 +910,15 @@ function renderGateButler() {
   document.getElementById('gate-butler').checked = camera.securityLevel === 'high';
   document.getElementById('gate-butler').disabled = !camera.voiceConfigured;
   document.getElementById('gate-butler-note').textContent = camera.voiceConfigured
-    ? 'Đã có khóa. Bật công tắc phía trên để kích hoạt.' : 'Tạo một workspace SchoolsAI riêng cho camera này rồi dán khóa API vào đây.';
+    ? 'Đã có khóa. Bật công tắc phía trên để kích hoạt.' : 'Dán khóa API workspace SchoolsAI riêng của camera này.';
 }
 document.getElementById('gate-butler').addEventListener('change', async event => {
   const input = event.currentTarget; input.disabled = true;
   try {
     const saved = await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({securityLevel: input.checked ? 'high' : 'normal'})});
     camera.securityLevel = saved.securityLevel;
-  } catch (error) { input.checked = !input.checked; document.getElementById('camera-status').textContent = error.message; }
+    showToast(input.checked ? 'Đã bật quản gia cổng.' : 'Đã tắt quản gia cổng.');
+  } catch (error) { input.checked = !input.checked; showToast(error.message, 'danger'); }
   finally { renderGateButler(); }
 });
 document.getElementById('gate-butler-key-save').addEventListener('click', async event => {
@@ -401,28 +926,29 @@ document.getElementById('gate-butler-key-save').addEventListener('click', async 
   try {
     const saved = await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({voiceApiKey: field.value.trim() || null})});
     camera.voiceConfigured = saved.voiceConfigured; camera.securityLevel = saved.securityLevel; field.value = '';
-  } catch (error) { document.getElementById('camera-status').textContent = error.message; }
+    showToast(saved.voiceConfigured ? 'Đã lưu khóa SchoolsAI.' : 'Đã xóa khóa SchoolsAI.');
+  } catch (error) { showToast(error.message, 'danger'); }
   finally { button.disabled = false; renderGateButler(); }
 });
 
 document.getElementById('record-person').addEventListener('change', async event => {
   const input = event.currentTarget; input.disabled=true;
-  try { await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({recordOnPerson:input.checked})}); }
-  catch (error) { input.checked=!input.checked; document.getElementById('camera-status').textContent=error.message; }
+  try { await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({recordOnPerson:input.checked})}); showToast(input.checked ? 'Đã bật lưu video khi có người.' : 'Đã tắt lưu video khi có người.'); }
+  catch (error) { input.checked=!input.checked; showToast(error.message, 'danger'); }
   finally { input.disabled=false; }
 });
 
 document.getElementById('daily-summary').addEventListener('change', async event => {
   const input = event.currentTarget; input.disabled=true;
-  try { const saved = await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({dailySummary:input.checked})}); camera.dailySummary = saved.dailySummary; }
-  catch (error) { input.checked=!input.checked; document.getElementById('camera-status').textContent=error.message; }
+  try { const saved = await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({dailySummary:input.checked})}); camera.dailySummary = saved.dailySummary; showToast(input.checked ? 'Đã bật tự tạo video tóm tắt.' : 'Đã tắt video tóm tắt.'); }
+  catch (error) { input.checked=!input.checked; showToast(error.message, 'danger'); }
   finally { input.disabled=false; }
 });
 
 document.getElementById('clip-duration').addEventListener('change', async event => {
   const input=event.currentTarget; const previous=camera.clipDurationOverrideSeconds == null ? 'default' : String(camera.clipDurationOverrideSeconds); input.disabled=true;
-  try { const requested=input.value === 'default' ? null : Number(input.value); const saved=await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({clipDurationSeconds:requested})}); camera.clipDurationSeconds=saved.clipDurationSeconds; camera.clipDurationOverrideSeconds=saved.clipDurationOverrideSeconds; input.value=saved.clipDurationOverrideSeconds == null ? 'default' : String(saved.clipDurationOverrideSeconds); }
-  catch (error) { input.value=previous; document.getElementById('camera-status').textContent=error.message; }
+  try { const requested=input.value === 'default' ? null : Number(input.value); const saved=await api(endpoint('settings'), {method:'PATCH', body:JSON.stringify({clipDurationSeconds:requested})}); camera.clipDurationSeconds=saved.clipDurationSeconds; camera.clipDurationOverrideSeconds=saved.clipDurationOverrideSeconds; input.value=saved.clipDurationOverrideSeconds == null ? 'default' : String(saved.clipDurationOverrideSeconds); showToast('Đã lưu thời lượng clip.'); }
+  catch (error) { input.value=previous; showToast(error.message, 'danger'); }
   finally { input.disabled=false; }
 });
 
@@ -436,17 +962,17 @@ async function startTalking(event) {
     mediaRecorder.ondataavailable=e=>e.data.size&&talkChunks.push(e.data);
     mediaRecorder.onstop=async()=>{
       stream.getTracks().forEach(track=>track.stop());
-      button.className='btn btn-primary talk-button'; button.innerHTML='<i class="ti ti-loader-2 ti-spin me-2"></i>Đang gửi…';
+      button.className='btn btn-primary talk-button w-100'; button.innerHTML='<i class="ti ti-loader-2 ti-spin me-2"></i>Đang gửi…';
       try {
         const blob=new Blob(talkChunks,{type:mediaRecorder.mimeType||'audio/webm'});
         await api(endpoint('talk'),{method:'POST',headers:{'Content-Type':blob.type},body:blob});
-        document.getElementById('camera-status').textContent='Đã phát âm thanh qua camera.';
-      } catch(error) { document.getElementById('camera-status').textContent=error.message; }
+        showToast('Đã phát âm thanh qua camera.');
+      } catch(error) { showToast(error.message, 'danger'); }
       finally { button.innerHTML='<i class="ti ti-microphone me-2"></i>Giữ để nói'; mediaRecorder=null; }
     };
-    mediaRecorder.start(); button.className='btn btn-danger talk-button is-recording'; button.innerHTML='<i class="ti ti-microphone me-2"></i>Đang ghi âm…';
+    mediaRecorder.start(); button.className='btn btn-danger talk-button is-recording w-100'; button.innerHTML='<i class="ti ti-microphone me-2"></i>Đang ghi âm…';
     talkTimer=setTimeout(stopTalking,10000);
-  } catch { document.getElementById('camera-status').textContent='Hãy cho phép trình duyệt truy cập microphone.'; }
+  } catch { showToast('Hãy cho phép trình duyệt truy cập microphone.', 'warning'); }
 }
 function stopTalking(event) { event?.preventDefault(); clearTimeout(talkTimer); if(mediaRecorder?.state==='recording') mediaRecorder.stop(); }
 const talkButton=document.getElementById('talk-button');
@@ -457,16 +983,9 @@ function localDateValue(date) {
   const offset = date.getTimezoneOffset() * 60000;
   return new Date(date.getTime() - offset).toISOString().slice(0, 10);
 }
-
-function localDateTimeValue(date) {
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
 function localTimeValue(date) {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
-
 function dateFromDayAndTime(day, time = '00:00') {
   const [year, month, date] = day.split('-').map(Number);
   const [hour, minute] = time.split(':').map(Number);
@@ -474,7 +993,9 @@ function dateFromDayAndTime(day, time = '00:00') {
 }
 
 function syncTimelinePicker() {
-  document.getElementById('timeline-date').value = localDateValue(timelineDate);
+  const dayStr = localDateValue(timelineDate);
+  if (timelineVideoDays.length) document.getElementById('timeline-date').value = dayStr;
+  else document.getElementById('timeline-date-fallback').value = dayStr;
   document.getElementById('timeline-time').value = localTimeValue(timelineDate);
 }
 
@@ -482,19 +1003,23 @@ async function loadVideoDays() {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   timelineVideoDays = await api(`${endpoint('video-days')}?timezone=${encodeURIComponent(timeZone)}`);
   const select = document.getElementById('timeline-date');
+  const fallback = document.getElementById('timeline-date-fallback');
+  const today = localDateValue(new Date());
   if (!timelineVideoDays.length) {
-    select.innerHTML = '<option value="">Chưa có video</option>';
-    select.disabled = true;
-    document.getElementById('timeline-time').disabled = true;
+    select.classList.add('d-none');
+    fallback.classList.remove('d-none');
+    fallback.max = today;
+    timelineDate = new Date();
+    syncTimelinePicker();
+    resetTimelineView();
     return;
   }
-  select.disabled = false;
-  document.getElementById('timeline-time').disabled = false;
+  select.classList.remove('d-none');
+  fallback.classList.add('d-none');
   select.innerHTML = timelineVideoDays.map(item => {
-    const label = dateFromDayAndTime(item.day).toLocaleDateString(uiLocale(), {weekday:'short', day:'2-digit', month:'2-digit', year:'numeric'});
-    return `<option value="${escapeHtml(item.day)}">${escapeHtml(label)} · ${item.videoCount} clip</option>`;
+    const dayLabel = dateFromDayAndTime(item.day).toLocaleDateString(uiLocale(), {weekday:'short', day:'2-digit', month:'2-digit'});
+    return `<option value="${escapeHtml(item.day)}">${escapeHtml(dayLabel)} · ${item.videoCount} clip</option>`;
   }).join('');
-  const today = localDateValue(new Date());
   const initial = timelineVideoDays.find(item => item.day === today) || timelineVideoDays[0];
   timelineDate = initial.day === today ? new Date() : new Date(initial.lastVideoAt);
   syncTimelinePicker();
@@ -530,8 +1055,42 @@ function endTimelineAt(minutes) {
   timelineViewStartMinutes = Math.max(0, Math.min(1440 - viewMinutes, timelineCursorMinutes - viewMinutes));
 }
 
+function panTimelineWindow(direction) {
+  const viewMinutes = TIMELINE_ZOOM_LEVELS[timelineZoomIndex] * 60;
+  if (viewMinutes >= 1440) return;
+  const step = Math.max(30, Math.round(viewMinutes * 0.75));
+  timelineViewStartMinutes = Math.max(0, Math.min(1440 - viewMinutes, timelineViewStartMinutes + direction * step));
+  timelineCursorMinutes = Math.max(timelineViewStartMinutes, Math.min(timelineViewStartMinutes + viewMinutes - 1, timelineCursorMinutes));
+  renderTimeline();
+}
+
 function formatTimelineTime(value, seconds = false) {
   return new Intl.DateTimeFormat(uiLocale(), {hour:'2-digit', minute:'2-digit', ...(seconds ? {second:'2-digit'} : {}), hour12:false}).format(new Date(value));
+}
+
+function renderEventFeedList() {
+  const host = document.getElementById('event-feed-list');
+  if (!host) return;
+  const sortedDesc = [...timelineEvents].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+  host.innerHTML = sortedDesc.map(ev => {
+    const isVehicle = ev.type === 'Vehicle';
+    const label = isVehicle ? 'Phương tiện' : (ev.person_label || 'Phát hiện người');
+    const active = String(ev.id) === String(selectedEventId);
+    return `<button type="button" class="event-feed-item ${active ? 'active' : ''}" data-feed-event="${escapeHtml(ev.id)}" onclick="selectTimelineEvent('${escapeHtml(ev.id)}', true, true)">
+      <span class="event-feed-thumb">${ev.image_key ? `<img data-event-image="${escapeHtml(ev.id)}" alt="" />` : '<i class="ti ti-photo-off"></i>'}</span>
+      <span class="flex-fill min-w-0">
+        <span class="d-flex align-items-center justify-content-between gap-1">
+          <strong class="text-truncate small">${escapeHtml(label)}</strong>
+          <span class="text-secondary" style="font-size:.72rem">${escapeHtml(formatTimelineTime(ev.timestamp, true))}</span>
+        </span>
+        <span class="d-flex align-items-center gap-1 mt-1">
+          <span class="badge ${isVehicle ? 'bg-orange-lt' : 'bg-blue-lt'}" style="font-size:.65rem">${isVehicle ? 'Xe' : 'Người'}</span>
+          ${ev.video_key ? '<span class="badge bg-green-lt" style="font-size:.65rem"><i class="ti ti-player-play me-1"></i>Video</span>' : ''}
+        </span>
+      </span>
+    </button>`;
+  }).join('');
+  hydrateImages();
 }
 
 async function loadEvents() {
@@ -541,22 +1100,23 @@ async function loadEvents() {
   const {start, end} = timelineDayBounds();
   const query = new URLSearchParams({site:siteId, camera:camera.stream || camera.cameraId, limit:String(EVENTS_DAY_LIMIT), page:'1', from:start.toISOString(), to:end.toISOString()});
   let result;
-  try {
-    result = await apiResponse(`/api/events?${query}`);
-  } catch (error) {
-    if (loadId === eventLoadId) list.classList.remove('events-loading');
-    throw error;
-  }
+  try { result = await apiResponse(`/api/events?${query}`); }
+  catch (error) { if (loadId === eventLoadId) list.classList.remove('events-loading'); throw error; }
   const {data:events, response} = result;
   if (loadId !== eventLoadId) return;
   const total = Number(response.headers.get('X-Total-Count') || events.length);
   timelineEvents = events;
+  activeClusterEventIds = [];
   objectUrls.forEach(URL.revokeObjectURL); objectUrls=[];
   const withImages=events.filter(e=>e.image_key).length, withVideos=events.filter(e=>e.video_key).length;
   document.getElementById('event-summary').innerHTML = [
-    ['ti-activity','Sự kiện trong ngày',total],['ti-photo','Có ảnh',withImages],['ti-video','Có video',withVideos]
-  ].map(([icon,label,count])=>`<div class="col-sm-4"><div class="card card-sm"><div class="card-body d-flex align-items-center"><span class="avatar bg-blue-lt me-3"><i class="ti ${icon}"></i></span><div><div class="h2 mb-0">${count}</div><div class="text-secondary">${label}</div></div></div></div></div>`).join('');
-  document.getElementById('events-empty').classList.toggle('d-none', events.length>0);
+    ['Sự kiện', total], ['Có ảnh', withImages], ['Có video', withVideos]
+  ].map(([label,count])=>`<div class="nvr-stat-box"><strong>${count}</strong><span>${label}</span></div>`).join('');
+  const truncatedNote = document.getElementById('events-truncated-note');
+  truncatedNote.classList.toggle('d-none', total <= EVENTS_DAY_LIMIT);
+  truncatedNote.textContent = `Hiển thị ${events.length}/${total} sự kiện gần nhất trong ngày. Dùng CSV hoặc tab Sự kiện để xem đủ.`;
+  document.getElementById('events-empty').classList.toggle('d-none', events.length > 0);
+  renderEventFeedList();
   renderTimeline();
   list.classList.remove('events-loading');
 }
@@ -595,15 +1155,17 @@ function renderTimeline() {
     button.type = 'button';
     button.className = `timeline-event ${hasPerson && hasVehicle ? 'mixed' : (hasVehicle ? 'vehicle' : '')}`;
     button.style.left = `calc(${position}% - 6px)`;
-    button.style.width = `${Math.min(44, Math.max(12, 12 + (events.length - 1) * 5))}px`;
+    button.style.width = `${Math.min(44, Math.max(12, 12 + (events.length - 1) * 4))}px`;
     button.dataset.eventId = event.id;
     button.dataset.eventIds = events.map(item => item.id).join(',');
     const previewEvent = [...events].reverse().find(item => item.image_key) || event;
-    button.dataset.previewEventId = previewEvent.id;
     button.textContent = events.length > 1 ? events.length : '';
-    button.title = events.length > 1 ? `${formatTimelineTime(moment, true)} · ${events.length} sự kiện` : `${formatTimelineTime(moment, true)} · Clip ${camera?.clipDurationSeconds || 10} giây`;
-    button.setAttribute('aria-label', button.title);
-    button.addEventListener('click', clickEvent => { clickEvent.stopPropagation(); selectTimelineEvent(event.id); });
+    button.title = events.length > 1 ? `${formatTimelineTime(moment, true)} · ${events.length} sự kiện` : `${formatTimelineTime(moment, true)} · Clip ${camera?.clipDurationSeconds || 10}s`;
+    button.addEventListener('click', clickEvent => {
+      clickEvent.stopPropagation();
+      activeClusterEventIds = events.length > 1 ? events.map(item => String(item.id)) : [];
+      selectTimelineEvent(event.id, true, true);
+    });
     button.addEventListener('pointerenter', pointerEvent => showTimelinePreview(previewEvent, pointerEvent));
     button.addEventListener('pointermove', positionTimelinePreview);
     button.addEventListener('pointerleave', hideTimelinePreview);
@@ -614,21 +1176,24 @@ function renderTimeline() {
   const nowInView = now >= start && now < end;
   nowMarker.classList.toggle('d-none', !nowInView);
   if (nowInView) nowMarker.style.left = `${(now - start) / duration * 100}%`;
-  const currentDayIndex = timelineVideoDays.findIndex(item => item.day === localDateValue(timelineDate));
-  document.getElementById('timeline-next').disabled = currentDayIndex <= 0;
+  const todayStr = localDateValue(new Date());
+  if (timelineVideoDays.length) {
+    const currentDayIndex = timelineVideoDays.findIndex(item => item.day === localDateValue(timelineDate));
+    document.getElementById('timeline-next').disabled = currentDayIndex <= 0;
+    document.getElementById('timeline-prev').disabled = currentDayIndex < 0 || currentDayIndex >= timelineVideoDays.length - 1;
+  } else {
+    document.getElementById('timeline-next').disabled = localDateValue(timelineDate) >= todayStr;
+    document.getElementById('timeline-prev').disabled = false;
+  }
+  document.getElementById('timeline-pan-left').disabled = viewMinutes >= 1440 || timelineViewStartMinutes <= 0;
+  document.getElementById('timeline-pan-right').disabled = viewMinutes >= 1440 || timelineViewStartMinutes + viewMinutes >= 1440;
   document.getElementById('timeline-zoom-label').textContent = `${viewHours} giờ`;
   document.getElementById('timeline-zoom-out').disabled = timelineZoomIndex === 0;
   document.getElementById('timeline-zoom-in').disabled = timelineZoomIndex === TIMELINE_ZOOM_LEVELS.length - 1;
-  const stage = document.getElementById('timeline-stage');
-  stage.setAttribute('aria-label', `Dòng thời gian ${viewHours} giờ`);
-  stage.setAttribute('aria-valuemin', String(Math.round(timelineViewStartMinutes)));
-  stage.setAttribute('aria-valuemax', String(Math.round(timelineViewStartMinutes + viewMinutes)));
-  const selected = visibleEvents.find(event => String(event.id) === String(selectedEventId));
-  if (selected) selectTimelineEvent(selected.id, false);
-  else if (visibleEvents.length) selectTimelineEvent(visibleEvents[0].id, true);
-  else {
-    setPlayhead((timelineCursorMinutes - timelineViewStartMinutes) / viewMinutes);
+  if (selectedEventId && stageMode === 'playback') {
+    document.querySelectorAll('.timeline-event').forEach(el => el.classList.toggle('active', el.dataset.eventIds.split(',').includes(String(selectedEventId))));
   }
+  setPlayhead((timelineCursorMinutes - timelineViewStartMinutes) / viewMinutes);
 }
 
 function positionTimelinePreview(event) {
@@ -650,29 +1215,20 @@ async function showTimelinePreview(event, pointerEvent) {
   preview.classList.add('show');
   preview.setAttribute('aria-hidden', 'false');
   positionTimelinePreview(pointerEvent);
-  if (!event.image_key) {
-    preview.querySelector('.timeline-preview-empty').innerHTML = '<i class="ti ti-photo-off fs-2"></i>';
-    return;
-  }
+  if (!event.image_key) { preview.querySelector('.timeline-preview-empty').innerHTML = '<i class="ti ti-photo-off fs-2"></i>'; return; }
   try {
     const response = await fetch(`/api/events/${encodeURIComponent(event.id)}/image`, {headers:{Authorization:`Bearer ${getApiKey()}`}});
     if (!response.ok) throw new Error('Không tải được ảnh');
     const url = URL.createObjectURL(await response.blob());
     if (requestId !== timelinePreviewRequest) { URL.revokeObjectURL(url); return; }
     objectUrls.push(url);
-    preview.firstElementChild.outerHTML = `<img class="timeline-preview-image" src="${url}" alt="Snapshot lúc ${escapeHtml(formatTimelineTime(event.timestamp, true))}">`;
+    preview.firstElementChild.outerHTML = `<img class="timeline-preview-image" src="${url}" alt="">`;
     positionTimelinePreview(pointerEvent);
   } catch {
     if (requestId === timelinePreviewRequest) preview.querySelector('.timeline-preview-empty').innerHTML = '<i class="ti ti-photo-off fs-2"></i>';
   }
 }
-
-function hideTimelinePreview() {
-  timelinePreviewRequest++;
-  const preview = document.getElementById('timeline-preview');
-  preview.classList.remove('show');
-  preview.setAttribute('aria-hidden', 'true');
-}
+function hideTimelinePreview() { timelinePreviewRequest++; const p = document.getElementById('timeline-preview'); p.classList.remove('show'); p.setAttribute('aria-hidden', 'true'); }
 
 function setPlayhead(ratio) {
   ratio = Math.max(0, Math.min(1, ratio));
@@ -688,43 +1244,126 @@ function setPlayhead(ratio) {
   stage.setAttribute('aria-valuetext', formatTimelineTime(moment));
 }
 
-function selectTimelineEvent(id, movePlayhead = true) {
+function stepTimelineEvent(delta) {
+  if (!timelineEvents.length) return;
+  const sorted = [...timelineEvents].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const idx = sorted.findIndex(item => String(item.id) === String(selectedEventId));
+  const nextIdx = idx < 0 ? 0 : Math.max(0, Math.min(sorted.length - 1, idx + delta));
+  const next = sorted[nextIdx];
+  if (!next) return;
+  const dt = new Date(next.timestamp);
+  const minutes = dt.getHours() * 60 + dt.getMinutes();
+  const { viewMinutes } = timelineViewBounds();
+  if (minutes < timelineViewStartMinutes || minutes >= timelineViewStartMinutes + viewMinutes) {
+    centerTimelineOn(minutes);
+    selectedEventId = next.id;
+    renderTimeline();
+  }
+  selectTimelineEvent(next.id, true, true);
+}
+
+function renderClusterPills() {
+  const box = document.getElementById('cluster-box');
+  const pills = document.getElementById('cluster-pills');
+  if (!box || !pills) return;
+  if (activeClusterEventIds.length <= 1) { box.classList.add('d-none'); return; }
+  const items = activeClusterEventIds.map(cid => timelineEvents.find(ev => String(ev.id) === cid)).filter(Boolean);
+  if (items.length <= 1) { box.classList.add('d-none'); return; }
+  box.classList.remove('d-none');
+  pills.innerHTML = items.map(ce => {
+    const active = String(ce.id) === String(selectedEventId);
+    return `<button type="button" class="btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}" onclick="selectTimelineEvent('${escapeHtml(ce.id)}', true, true)">${escapeHtml(formatTimelineTime(ce.timestamp, true))}</button>`;
+  }).join('');
+}
+
+function selectTimelineEvent(id, movePlayhead = true, enterPlayback = true) {
   const event = timelineEvents.find(item => String(item.id) === String(id));
   if (!event) return;
   selectedEventId = event.id;
-  document.querySelectorAll('.timeline-event').forEach(element => element.classList.toggle('active', element.dataset.eventIds.split(',').includes(String(id))));
+  if (!activeClusterEventIds.includes(String(id))) activeClusterEventIds = [];
+  renderClusterPills();
+  document.querySelectorAll('.timeline-event').forEach(el => el.classList.toggle('active', el.dataset.eventIds.split(',').includes(String(id))));
+  document.querySelectorAll('[data-feed-event]').forEach(el => el.classList.toggle('active', el.dataset.feedEvent === String(id)));
   if (movePlayhead) {
     const {start, duration} = timelineViewBounds();
     setPlayhead((new Date(event.timestamp) - start) / duration);
   }
-  document.getElementById('event-viewer').innerHTML = eventCard(event);
+  if (enterPlayback) setStageMode('playback');
+  renderPlaybackStage(event);
+}
+
+function renderPlaybackStage(event) {
+  const media = document.getElementById('playback-media');
+  const info = document.getElementById('playback-info');
+  const controls = document.getElementById('playback-controls');
+  const isVehicle = event.type === 'Vehicle';
+  const person = isVehicle ? 'Phương tiện' : (event.person_label || 'Người chưa xác định');
+  const sorted = [...timelineEvents].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const pos = sorted.findIndex(item => String(item.id) === String(event.id));
+  const hasPrev = pos > 0;
+  const hasNext = pos >= 0 && pos < sorted.length - 1;
+
+  media.innerHTML = event.image_key
+    ? `<img data-event-image="${escapeHtml(event.id)}" alt="Ảnh sự kiện ${escapeHtml(event.id)}" />`
+    : '<div class="text-secondary text-center"><i class="ti ti-photo-off fs-1 d-block mb-2"></i>Không có ảnh sự kiện</div>';
+
+  info.innerHTML = `
+    <span class="badge ${isVehicle ? 'bg-orange-lt' : 'bg-blue-lt'}">${isVehicle ? 'Có xe' : 'Có người'}</span>
+    <strong>${escapeHtml(person)}</strong>
+    <span class="text-secondary">${escapeHtml(new Date(event.timestamp).toLocaleString(uiLocale()))}</span>
+    <span class="text-secondary">#${escapeHtml(event.id)}${pos >= 0 ? ` (${pos + 1}/${sorted.length})` : ''}</span>
+  `;
+
+  const playBtn = event.video_key
+    ? `<button type="button" class="btn btn-primary btn-sm" onclick="loadVideo('${escapeHtml(event.id)}', this)"><i class="ti ti-player-play me-1"></i>Phát clip</button>`
+    : event.video_status === 'recording'
+    ? '<span class="badge bg-yellow-lt">Đang lưu clip…</span>'
+    : event.video_status === 'error'
+    ? `<span class="text-danger small">Lỗi clip: ${escapeHtml(event.video_error || '')}</span>`
+    : '<span class="text-secondary small">Chỉ có ảnh</span>';
+
+  controls.innerHTML = `
+    ${playBtn}
+    <div class="btn-group btn-group-sm">
+      <button type="button" class="btn btn-outline-secondary" onclick="stepTimelineEvent(-1)" ${hasPrev ? '' : 'disabled'}><i class="ti ti-chevron-left"></i></button>
+      <button type="button" class="btn btn-outline-secondary" onclick="stepTimelineEvent(1)" ${hasNext ? '' : 'disabled'}><i class="ti ti-chevron-right"></i></button>
+    </div>
+    <button type="button" class="btn btn-outline-light btn-sm" onclick="setStageMode('live')"><i class="ti ti-broadcast me-1"></i>Về trực tiếp</button>
+  `;
   hydrateImages();
 }
 
-function eventCard(event) {
-  const isVehicle=event.type==='Vehicle', person=isVehicle?'Phương tiện':(event.person_label||'Người chưa xác định');
-  let video='';
-  if(event.video_key) video=`<button class="btn btn-outline-primary btn-sm" onclick="loadVideo('${escapeHtml(event.id)}', this)"><i class="ti ti-player-play me-1"></i>Xem video</button><div class="video-shell mt-2" id="video-${escapeHtml(event.id)}"></div>`;
-  else if(event.video_status==='recording') video='<span class="badge bg-yellow-lt">Đang lưu video…</span>';
-  else if(event.video_status==='error') video=`<div class="alert alert-danger py-2 mb-0"><strong>Lỗi lưu clip:</strong> ${escapeHtml(event.video_error||'Không rõ lỗi')}</div>`;
-  else video='<span class="text-secondary small">Sự kiện không có video</span>';
-  return `<div class="card"><div class="card-header"><div><span class="badge ${isVehicle?'bg-orange-lt':'bg-blue-lt'} me-2"><i class="ti ${isVehicle?'ti-car':'ti-user'} me-1"></i>${isVehicle?'Có xe':'Có người'}</span><strong>${escapeHtml(person)}</strong></div><div class="card-actions text-secondary small"><i class="ti ti-clock me-1"></i>${escapeHtml(new Date(event.timestamp).toLocaleString(uiLocale()))}</div></div><div class="card-body"><div class="row g-3"><div class="col-lg-7">${event.image_key?`<img class="rounded event-image bg-secondary-lt" data-event-image="${escapeHtml(event.id)}" alt="Ảnh sự kiện ${escapeHtml(event.id)}" />`:'<div class="event-viewer-placeholder rounded text-secondary"><div class="text-center"><i class="ti ti-photo-off fs-1 d-block mb-2"></i>Không có ảnh sự kiện</div></div>'}</div><div class="col-lg-5"><div class="text-secondary small mb-2">SỰ KIỆN #${escapeHtml(event.id)}</div><div class="mb-3"><i class="ti ti-${isVehicle?'car':'user-check'} me-1"></i>${uiText(isVehicle?'AI xác nhận có xe':'AI xác nhận có người')}</div>${video}</div></div></div></div>`;
+async function loadVideo(eventId, button) {
+  button.disabled = true;
+  button.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tải…';
+  try {
+    const response = await fetch(`/api/events/${encodeURIComponent(eventId)}/video`, {headers:{Authorization:`Bearer ${getApiKey()}`}});
+    if (!response.ok) throw new Error('Không tải được video');
+    const url = URL.createObjectURL(await response.blob()); objectUrls.push(url);
+    document.getElementById('playback-media').innerHTML = `<video controls autoplay playsinline src="${url}"></video>`;
+    button.disabled = false;
+    button.className = 'btn btn-outline-secondary btn-sm';
+    button.innerHTML = '<i class="ti ti-photo me-1"></i>Xem ảnh';
+    button.onclick = () => selectTimelineEvent(eventId, false, true);
+  } catch (error) {
+    button.disabled = false;
+    button.innerHTML = '<i class="ti ti-player-play me-1"></i>Phát clip';
+    showToast(error.message, 'danger');
+  }
 }
 
 function timelineRatioFromPointer(event) {
   const bounds = document.getElementById('timeline-stage').getBoundingClientRect();
   return Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
 }
-
 function selectNearestTimelineEvent(ratio) {
   const {start, end, duration} = timelineViewBounds();
   const visibleEvents = timelineEvents.filter(event => new Date(event.timestamp) >= start && new Date(event.timestamp) < end);
   if (!visibleEvents.length) return;
   const target = start.getTime() + duration * ratio;
   const nearest = visibleEvents.reduce((best, event) => Math.abs(new Date(event.timestamp) - target) < Math.abs(new Date(best.timestamp) - target) ? event : best);
-  selectTimelineEvent(nearest.id, false);
+  selectTimelineEvent(nearest.id, false, true);
 }
-
 function changeTimelineZoom(direction) {
   const nextIndex = Math.max(0, Math.min(TIMELINE_ZOOM_LEVELS.length - 1, timelineZoomIndex + direction));
   if (nextIndex === timelineZoomIndex) return;
@@ -732,59 +1371,61 @@ function changeTimelineZoom(direction) {
   centerTimelineOn(timelineCursorMinutes);
   renderTimeline();
 }
-
-function resetTimelineView() {
-  endTimelineAt(timelineDate.getHours() * 60 + timelineDate.getMinutes());
-}
+function resetTimelineView() { endTimelineAt(timelineDate.getHours() * 60 + timelineDate.getMinutes()); }
 
 function changeTimelineDay(offset) {
+  if (!timelineVideoDays.length) {
+    const next = new Date(timelineDate);
+    next.setDate(next.getDate() + offset);
+    if (next > new Date()) return;
+    timelineDate = next;
+    syncTimelinePicker(); selectedEventId = null; resetTimelineView();
+    loadEvents().catch(showError);
+    return;
+  }
   const currentIndex = timelineVideoDays.findIndex(item => item.day === localDateValue(timelineDate));
   if (currentIndex < 0) return;
   const nextIndex = Math.max(0, Math.min(timelineVideoDays.length - 1, currentIndex - offset));
   if (nextIndex === currentIndex) return;
   const target = timelineVideoDays[nextIndex];
-  const time = localTimeValue(timelineDate);
-  timelineDate = dateFromDayAndTime(target.day, time);
+  timelineDate = dateFromDayAndTime(target.day, localTimeValue(timelineDate));
   if (timelineDate > new Date(target.lastVideoAt)) timelineDate = new Date(target.lastVideoAt);
-  syncTimelinePicker();
-  selectedEventId = null;
-  resetTimelineView();
+  syncTimelinePicker(); selectedEventId = null; resetTimelineView();
   loadEvents().catch(showError);
 }
 
 function goTimelineToday() {
-  if (!timelineVideoDays.length) return;
   const today = localDateValue(new Date());
-  const target = timelineVideoDays.find(item => item.day === today) || timelineVideoDays[0];
-  timelineDate = target.day === today ? new Date() : new Date(target.lastVideoAt);
-  syncTimelinePicker();
-  selectedEventId = null;
-  resetTimelineView();
+  if (!timelineVideoDays.length) timelineDate = new Date();
+  else {
+    const target = timelineVideoDays.find(item => item.day === today) || timelineVideoDays[0];
+    timelineDate = target.day === today ? new Date() : new Date(target.lastVideoAt);
+  }
+  syncTimelinePicker(); selectedEventId = null; resetTimelineView();
   loadEvents().catch(showError);
 }
 
 const timelineDateInput = document.getElementById('timeline-date');
 timelineDateInput.addEventListener('change', () => {
-  if (!timelineDateInput.value) return;
   const target = timelineVideoDays.find(item => item.day === timelineDateInput.value);
   if (!target) return;
   timelineDate = dateFromDayAndTime(target.day, document.getElementById('timeline-time').value || '00:00');
   if (timelineDate > new Date(target.lastVideoAt)) timelineDate = new Date(target.lastVideoAt);
-  syncTimelinePicker();
-  selectedEventId = null;
-  resetTimelineView();
+  syncTimelinePicker(); selectedEventId = null; resetTimelineView();
   loadEvents().catch(showError);
 });
-
-document.getElementById('timeline-time').addEventListener('change', event => {
-  const target = timelineVideoDays.find(item => item.day === timelineDateInput.value);
-  if (!target || !event.currentTarget.value) return;
-  timelineDate = dateFromDayAndTime(target.day, event.currentTarget.value);
-  if (timelineDate > new Date(target.lastVideoAt)) timelineDate = new Date(target.lastVideoAt);
-  syncTimelinePicker();
-  selectedEventId = null;
-  resetTimelineView();
+document.getElementById('timeline-date-fallback').addEventListener('change', event => {
+  if (!event.currentTarget.value) return;
+  timelineDate = dateFromDayAndTime(event.currentTarget.value, document.getElementById('timeline-time').value || '12:00');
+  syncTimelinePicker(); selectedEventId = null; resetTimelineView();
   loadEvents().catch(showError);
+});
+document.getElementById('timeline-time').addEventListener('change', event => {
+  if (!event.currentTarget.value) return;
+  const [hour, minute] = event.currentTarget.value.split(':').map(Number);
+  timelineDate.setHours(hour || 0, minute || 0, 0, 0);
+  centerTimelineOn((hour || 0) * 60 + (minute || 0));
+  renderTimeline();
 });
 
 const timelineStage = document.getElementById('timeline-stage');
@@ -818,36 +1459,21 @@ async function hydrateImage(img) {
   if (img.dataset.loaded === 'true') return;
   img.dataset.loaded = 'true';
   try {
-    const response=await fetch(`/api/events/${encodeURIComponent(img.dataset.eventImage)}/image`,{headers:{Authorization:`Bearer ${getApiKey()}`}});
-    if(!response.ok)return;
-    const url=URL.createObjectURL(await response.blob()); objectUrls.push(url); img.src=url;
+    const response = await fetch(`/api/events/${encodeURIComponent(img.dataset.eventImage)}/image`, {headers:{Authorization:`Bearer ${getApiKey()}`}});
+    if (!response.ok) return;
+    const url = URL.createObjectURL(await response.blob()); objectUrls.push(url); img.src = url;
   } catch { img.dataset.loaded = 'false'; }
 }
-
 function hydrateImages() {
   imageObserver?.disconnect();
-  const images=[...document.querySelectorAll('[data-event-image]')];
-  if (!('IntersectionObserver' in window)) {
-    images.slice(0, 6).forEach(img => void hydrateImage(img));
-    return;
-  }
+  const images = [...document.querySelectorAll('[data-event-image]')];
+  if (!('IntersectionObserver' in window)) { images.slice(0, 8).forEach(img => void hydrateImage(img)); return; }
   imageObserver = new IntersectionObserver(entries => entries.forEach(entry => {
     if (!entry.isIntersecting) return;
     imageObserver.unobserve(entry.target);
     void hydrateImage(entry.target);
-  }), {rootMargin:'400px 0px'});
+  }), {rootMargin:'300px 0px'});
   images.forEach(img => imageObserver.observe(img));
-}
-
-async function loadVideo(eventId, button) {
-  button.disabled=true; button.innerHTML='<i class="ti ti-loader-2 ti-spin me-1"></i>Đang tải…';
-  try {
-    const response=await fetch(`/api/events/${encodeURIComponent(eventId)}/video`,{headers:{Authorization:`Bearer ${getApiKey()}`}});
-    if(!response.ok) throw new Error('Không tải được video');
-    const url=URL.createObjectURL(await response.blob()); objectUrls.push(url);
-    document.getElementById(`video-${eventId}`).innerHTML=`<video controls autoplay src="${url}"></video>`;
-    button.remove();
-  } catch(error) { button.disabled=false; button.textContent=error.message; }
 }
 
 async function exportEvents() {
@@ -856,16 +1482,20 @@ async function exportEvents() {
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement('a'); link.href=url; link.download=`${camera.cameraName || camera.cameraId}-events.csv`; link.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
+  showToast('Đã xuất nhật ký CSV.');
 }
 
 document.getElementById('camera-name-form').addEventListener('submit', async event => {
   event.preventDefault();
   try {
-    const name=document.getElementById('camera-name-input').value.trim();
+    const name = document.getElementById('camera-name-input').value.trim();
     await api(`/api/cameras/${encodeURIComponent(siteId)}/${encodeURIComponent(cameraId)}`, {method:'PATCH',body:JSON.stringify({name})});
-    camera.cameraName=name; document.getElementById('camera-name').textContent=name; document.title=`${name} · CameraAIWork`;
-    document.getElementById('camera-status').textContent='Đã đổi tên camera.';
-  } catch(error) { document.getElementById('camera-status').textContent=error.message; }
+    camera.cameraName = name;
+    document.getElementById('camera-name').textContent = name;
+    document.title = `${name} · CameraAIWork`;
+    renderChannelRail(document.getElementById('rail-search')?.value || '');
+    showToast(`Đã đổi tên camera thành "${name}".`);
+  } catch(error) { showToast(error.message, 'danger'); }
 });
 
 document.getElementById('camera-config-form').addEventListener('submit', async event => {
@@ -884,9 +1514,10 @@ document.getElementById('camera-config-form').addEventListener('submit', async e
   try {
     const saved = await api(endpoint('config'), {method:'PUT', body:JSON.stringify(payload)});
     document.getElementById('config-password').value = saved.password || payload.password;
-    status.textContent = 'Đã lưu trên máy site và kết nối lại. Luồng hình có thể cần vài giây.';
+    status.textContent = 'Đã lưu và kết nối lại.';
+    showToast('Đã lưu cấu hình RTSP/ONVIF và đang kết nối lại.');
     setTimeout(() => { loadLive().catch(showError); loadControls().catch(showError); }, 2500);
-  } catch (error) { status.textContent = error.message; }
+  } catch (error) { status.textContent = error.message; showToast(error.message, 'danger'); }
   finally { button.disabled = false; }
 });
 
@@ -894,7 +1525,7 @@ document.getElementById('delete-camera').addEventListener('click', async () => {
   if(!confirm(uiText('Xóa camera này và toàn bộ ảnh/video sự kiện? Thao tác này không thể hoàn tác.'))) return;
   try {
     await api(`/api/cameras/${encodeURIComponent(siteId)}/${encodeURIComponent(cameraId)}`, {method:'DELETE'});
-    location.href='/';
+    location.href='/#cameras';
   } catch(error) { showError(error); }
 });
 

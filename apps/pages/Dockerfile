@@ -12,6 +12,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 COPY functions ./functions
+COPY migrations ./migrations
 COPY server ./server
 COPY public ./public
 ENV NODE_ENV=production PORT=3000

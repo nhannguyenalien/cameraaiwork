@@ -60,6 +60,7 @@ export function createStatic(publicDir, globalHeaders) {
     if (!file) return null;
     if (pathname.endsWith("/") === false && path === join(base, "index.html")) return redirect(`${pathname}/`);
     const headers = new Headers({ ...globalHeaders, "Content-Type": TYPES[extname(path)] || "application/octet-stream", "Accept-Ranges": "bytes", "Last-Modified": file.mtime.toUTCString() });
+    if (extname(path) === ".html") headers.set("Cache-Control", "no-cache");
     headers.set("ETag", `W/"${file.size}-${Math.floor(file.mtimeMs)}"`);
     if (request.headers.get("if-none-match") === headers.get("ETag")) return new Response(null, { status: 304, headers });
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get("range") || "");
