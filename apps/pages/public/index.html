@@ -317,6 +317,32 @@
   .event-thumb-btn:hover img { transform:scale(1.06); }
   .event-thumb-btn .event-thumb-zoom { position:absolute; right:4px; bottom:4px; width:20px; height:20px; border-radius:50%; background:rgba(15,23,42,.75); color:#fff; display:grid; place-items:center; font-size:.7rem; opacity:0; transition:opacity .15s; }
   .event-thumb-btn:hover .event-thumb-zoom { opacity:1; }
+
+  /* Redesigned scalable Event Playback Console (Grid + Table + Lightbox) */
+  .event-chip { border:1px solid var(--tblr-border-color, #dce1e7); background:var(--tblr-bg-surface, #fff); color:var(--tblr-body-color, #1e293b); border-radius:999px; padding:.25rem .72rem; font-size:.8rem; font-weight:500; cursor:pointer; display:inline-flex; align-items:center; gap:.35rem; transition:all .15s ease; }
+  .event-chip:hover { border-color:var(--tblr-primary, #206bc4); color:var(--tblr-primary, #206bc4); }
+  .event-chip.active { background:var(--tblr-primary, #206bc4); border-color:var(--tblr-primary, #206bc4); color:#fff; }
+  .event-card { border:1px solid var(--tblr-border-color, #e2e8f0); border-radius:.75rem; overflow:hidden; background:var(--tblr-bg-surface, #fff); transition:transform .16s ease, box-shadow .16s ease, border-color .16s ease; height:100%; display:flex; flex-direction:column; }
+  .event-card:hover { transform:translateY(-2px); box-shadow:0 10px 24px -12px rgba(15,23,42,.22); border-color:rgba(32,107,196,.4); }
+  .event-card.is-selected { border-color:var(--tblr-primary, #206bc4); box-shadow:0 0 0 2px rgba(32,107,196,.22); }
+  .event-card.is-ack { opacity:.84; }
+  .event-card-media { position:relative; aspect-ratio:16/9; background:#0f172a; overflow:hidden; cursor:pointer; }
+  .event-card-media img { width:100%; height:100%; object-fit:cover; display:block; transition:transform .25s ease; }
+  .event-card:hover .event-card-media img { transform:scale(1.03); }
+  .event-card-placeholder { width:100%; height:100%; display:grid; place-items:center; color:rgba(255,255,255,.45); font-size:1.75rem; }
+  .event-card-play { position:absolute; inset:0; display:grid; place-items:center; background:linear-gradient(180deg, rgba(15,23,42,.22) 0%, rgba(15,23,42,.04) 45%, rgba(15,23,42,.62) 100%); transition:background .15s ease; }
+  .event-card-play-btn { width:44px; height:44px; border-radius:999px; background:rgba(15,23,42,.72); color:#fff; border:1.5px solid rgba(255,255,255,.78); display:grid; place-items:center; font-size:1.15rem; backdrop-filter:blur(4px); transition:transform .15s ease, background .15s ease; }
+  .event-card:hover .event-card-play-btn { transform:scale(1.08); background:var(--tblr-primary, #206bc4); border-color:#fff; }
+  .event-card-top { position:absolute; top:8px; left:8px; right:8px; display:flex; justify-content:space-between; align-items:flex-start; gap:6px; pointer-events:none; }
+  .event-card-top > * { pointer-events:auto; }
+  .event-card-check { width:18px; height:18px; cursor:pointer; accent-color:var(--tblr-primary, #206bc4); }
+  .event-card-time { position:absolute; left:8px; bottom:7px; right:8px; display:flex; justify-content:space-between; align-items:center; gap:6px; color:#fff; font-size:.75rem; font-weight:600; text-shadow:0 1px 3px rgba(0,0,0,.85); pointer-events:none; }
+  .event-card-body { padding:.65rem .75rem; display:flex; flex-direction:column; gap:.4rem; flex:1; }
+  .event-card-cam { font-weight:600; font-size:.86rem; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .event-card-site { font-size:.73rem; color:var(--tblr-secondary, #64748b); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .event-unread-dot { width:8px; height:8px; border-radius:50%; background:#206bc4; display:inline-block; flex-shrink:0; }
+  .events-bulk-bar { background:rgba(32,107,196,.08); border:1px solid rgba(32,107,196,.28); border-radius:.65rem; padding:.5rem .8rem; }
+  .event-speed-btn.active { background:var(--tblr-primary, #206bc4); color:#fff; border-color:var(--tblr-primary, #206bc4); }
   #tab-agent > .card { height:calc(100dvh - 40px); min-height:480px; overflow:hidden; border-radius:.85rem; }
   #tab-agent > .card > .card-header, #agent-form { flex-shrink:0; }
   #tab-agent .agent-config { flex:0 0 auto; max-height:42%; overflow:auto; }
@@ -733,11 +759,20 @@
 
               <div class="app-toolbar mb-3">
                 <div class="row g-2 align-items-end">
-                  <div class="col-6 col-md-3">
-                    <label class="form-label small mb-1" for="event-filter-camera">Camera</label>
-                    <select id="event-filter-camera" class="form-select form-select-sm"><option value="">Tất cả camera</option></select>
+                  <div class="col-6 col-md-2">
+                    <label class="form-label small mb-1" for="event-filter-site">Địa điểm (Site)</label>
+                    <select id="event-filter-site" class="form-select form-select-sm"><option value="">Tất cả địa điểm</option></select>
                   </div>
                   <div class="col-6 col-md-3">
+                    <label class="form-label small mb-1 d-flex justify-content-between" for="event-filter-camera">
+                      <span>Camera <span id="event-camera-count" class="text-secondary fw-normal"></span></span>
+                    </label>
+                    <div class="input-group input-group-sm">
+                      <input id="event-camera-search" type="search" class="form-control" placeholder="Tìm nhanh cam..." style="max-width:44%" autocomplete="off" />
+                      <select id="event-filter-camera" class="form-select"><option value="">Tất cả camera</option></select>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-2">
                     <label class="form-label small mb-1" for="event-filter-person">Người</label>
                     <select id="event-filter-person" class="form-select form-select-sm"><option value="">Tất cả</option></select>
                   </div>
@@ -749,27 +784,77 @@
                       <option value="Vehicle">Phương tiện</option>
                     </select>
                   </div>
-                  <div class="col-6 col-md-2">
+                  <div class="col-8 col-md-2">
                     <label class="form-label small mb-1" for="event-filter-range">Thời gian</label>
                     <select id="event-filter-range" class="form-select form-select-sm">
                       <option value="">Mọi lúc</option>
                       <option value="today">Hôm nay</option>
                       <option value="24h">24 giờ qua</option>
                       <option value="7d">7 ngày qua</option>
+                      <option value="custom">Tùy chọn ngày…</option>
                     </select>
                   </div>
-                  <div class="col-12 col-md-2 d-flex gap-1 justify-content-end">
-                    <button id="event-filter-reset" class="btn btn-outline-secondary btn-sm flex-fill d-none" type="button" title="Xóa bộ lọc"><i class="ti ti-filter-off me-1"></i>Xóa lọc</button>
+                  <div class="col-4 col-md-1 d-flex gap-1 justify-content-end">
+                    <button id="event-filter-reset" class="btn btn-outline-secondary btn-sm d-none" type="button" title="Xóa bộ lọc"><i class="ti ti-filter-off"></i></button>
                     <button id="event-refresh-btn" class="btn btn-outline-primary btn-sm" type="button" title="Làm mới"><i class="ti ti-refresh"></i></button>
+                  </div>
+                </div>
+
+                <div id="event-custom-dates" class="row g-2 mt-1 d-none">
+                  <div class="col-6 col-md-3">
+                    <label class="form-label small mb-1" for="event-filter-from">Từ ngày</label>
+                    <input id="event-filter-from" type="datetime-local" class="form-control form-control-sm" />
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <label class="form-label small mb-1" for="event-filter-to">Đến ngày</label>
+                    <input id="event-filter-to" type="datetime-local" class="form-control form-control-sm" />
+                  </div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2 pt-2 border-top">
+                  <div class="d-flex flex-wrap align-items-center gap-1" id="event-quick-chips">
+                    <button type="button" class="event-chip active" data-quick="">Tất cả</button>
+                    <button type="button" class="event-chip" data-quick="unack"><i class="ti ti-circle-dot"></i>Chưa xem</button>
+                    <button type="button" class="event-chip" data-quick="video"><i class="ti ti-player-play"></i>Có clip</button>
+                    <button type="button" class="event-chip" data-quick="unknown"><i class="ti ti-user-question"></i>Người lạ</button>
+                  </div>
+                  <div class="d-flex align-items-center gap-2">
+                    <span id="events-total-badge" class="text-secondary small"></span>
+                    <select id="events-page-size" class="form-select form-select-sm" style="width:auto" title="Số sự kiện mỗi trang">
+                      <option value="24" selected>24 / trang</option>
+                      <option value="48">48 / trang</option>
+                      <option value="96">96 / trang</option>
+                    </select>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="Chế độ xem">
+                      <button id="events-view-grid" type="button" class="btn btn-outline-secondary active" title="Xem dạng lưới thẻ"><i class="ti ti-layout-grid"></i></button>
+                      <button id="events-view-table" type="button" class="btn btn-outline-secondary" title="Xem dạng bảng gọn"><i class="ti ti-list"></i></button>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div class="card">
+              <div id="events-bulk-bar" class="events-bulk-bar d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 d-none">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="fw-semibold small"><span id="events-selected-count">0</span> sự kiện đang chọn</span>
+                  <button id="events-select-all" type="button" class="btn btn-sm btn-outline-secondary">Chọn cả trang</button>
+                  <button id="events-clear-select" type="button" class="btn btn-sm btn-link text-secondary p-0">Bỏ chọn</button>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                  <button id="events-bulk-ack" type="button" class="btn btn-sm btn-outline-primary"><i class="ti ti-check me-1"></i>Đánh dấu đã xem</button>
+                  <button id="events-bulk-delete" type="button" class="btn btn-sm btn-outline-danger"><i class="ti ti-trash me-1"></i>Xóa đã chọn</button>
+                </div>
+              </div>
+
+              <div id="events-grid-wrap">
+                <div id="events-grid" class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3"></div>
+              </div>
+
+              <div id="events-table-wrap" class="card d-none">
                 <div class="table-responsive">
                   <table class="table card-table table-vcenter table-hover">
                     <thead>
                       <tr>
+                        <th style="width:32px"><input id="events-table-check-all" type="checkbox" class="form-check-input m-0" aria-label="Chọn tất cả" /></th>
                         <th data-i18n="time">Thời gian</th><th>Camera</th>
                         <th data-i18n="person">Người</th><th>Lưu tại</th><th data-i18n="media">Ảnh / Video</th>
                       </tr>
@@ -777,11 +862,17 @@
                     <tbody id="events-body"></tbody>
                   </table>
                 </div>
-                <div id="events-empty" class="card-body text-secondary text-center py-5 d-none">
+              </div>
+
+              <div id="events-empty" class="card mt-2 d-none">
+                <div class="card-body text-secondary text-center py-5">
                   <i class="ti ti-bell-off fs-1 d-block mb-2"></i>
                   <div>Chưa có sự kiện phù hợp.</div>
                 </div>
-                <div id="events-pagination" class="card-footer d-flex justify-content-between align-items-center d-none">
+              </div>
+
+              <div id="events-pagination" class="card mt-3 d-none">
+                <div class="card-footer d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <span id="events-page-info" class="text-secondary small"></span>
                   <div class="btn-group">
                     <button id="events-prev" class="btn btn-outline-secondary btn-sm" type="button"><i class="ti ti-chevron-left me-1"></i>Trước</button>
@@ -1501,14 +1592,53 @@
   }
 
   function syncEventCameraFilterOptions() {
+    const siteSelect = document.getElementById('event-filter-site');
     const select = document.getElementById('event-filter-camera');
+    const countEl = document.getElementById('event-camera-count');
     if (!select) return;
+
+    const sitesMap = new Map();
+    for (const c of cameras) {
+      if (!c.siteId) continue;
+      if (!sitesMap.has(c.siteId)) sitesMap.set(c.siteId, { name: c.siteName || c.siteId, count: 0 });
+      sitesMap.get(c.siteId).count += 1;
+    }
+    if (siteSelect) {
+      const prevSite = siteSelect.value;
+      siteSelect.innerHTML = `<option value="">Tất cả địa điểm (${sitesMap.size})</option>` +
+        [...sitesMap.entries()]
+          .sort((a, b) => a[1].name.localeCompare(b[1].name))
+          .map(([id, info]) => `<option value="${escapeHtml(id)}">${escapeHtml(info.name)} (${info.count})</option>`)
+          .join('');
+      if ([...siteSelect.options].some((o) => o.value === prevSite)) siteSelect.value = prevSite;
+    }
+
+    const selectedSite = siteSelect?.value || '';
+    const search = (document.getElementById('event-camera-search')?.value || '').trim().toLowerCase();
+    const filtered = cameras.filter((c) => {
+      if (selectedSite && c.siteId !== selectedSite) return false;
+      if (!search) return true;
+      const hay = `${c.cameraName || ''} ${c.cameraId || ''} ${c.stream || ''} ${c.siteName || ''} ${c.siteId || ''}`.toLowerCase();
+      return hay.includes(search);
+    });
+    if (countEl) countEl.textContent = cameras.length ? `(${filtered.length}/${cameras.length})` : '';
+
+    const grouped = new Map();
+    for (const c of filtered) {
+      const key = c.siteId || '';
+      if (!grouped.has(key)) grouped.set(key, { label: c.siteName || c.siteId || 'Khác', items: [] });
+      grouped.get(key).items.push(c);
+    }
     const prev = select.value;
-    select.innerHTML = '<option value="">Tất cả camera</option>' + cameras.map((c) => {
-      const value = JSON.stringify({ site: c.siteId, camera: c.stream || c.cameraId });
-      const label = `${c.cameraName || c.cameraId} (${c.siteName || c.siteId})`;
-      return `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
-    }).join('');
+    const groupsHtml = [...grouped.values()]
+      .sort((a, b) => a.label.localeCompare(b.label))
+      .map((g) => `<optgroup label="${escapeHtml(g.label)} (${g.items.length})">${g.items.map((c) => {
+        const value = JSON.stringify({ site: c.siteId, camera: c.stream || c.cameraId });
+        const label = c.cameraName || c.cameraId || c.stream;
+        return `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`;
+      }).join('')}</optgroup>`)
+      .join('');
+    select.innerHTML = `<option value="">Tất cả camera</option>${groupsHtml}`;
     if ([...select.options].some((o) => o.value === prev)) select.value = prev;
   }
 
@@ -1913,7 +2043,15 @@
   const PEOPLE_PAGE_SIZE = 12;
   let eventsRenderSignature = '';
   let eventsPage = 1;
-  const EVENTS_PAGE_SIZE = 20;
+  let EVENTS_PAGE_SIZE = Number(localStorage.getItem('cameraai_events_page_size') || 24);
+  if (![24, 48, 96].includes(EVENTS_PAGE_SIZE)) EVENTS_PAGE_SIZE = 24;
+  let eventsViewMode = localStorage.getItem('cameraai_events_view') === 'table' ? 'table' : 'grid';
+  let eventsQuickFilter = '';
+  const selectedEventIds = new Set();
+  let currentModalEventId = null;
+  let currentModalMode = 'video';
+  let currentPlaybackRate = Number(localStorage.getItem('cameraai_playback_rate') || 1);
+  if (![1, 1.5, 2, 4].includes(currentPlaybackRate)) currentPlaybackRate = 1;
   const knownPeopleOptions = new Map();
 
   function revokeBlobImages(container) {
@@ -2215,16 +2353,18 @@
   }
 
   function currentEventFilters() {
+    const siteFilter = document.getElementById('event-filter-site')?.value || '';
     const cameraRaw = document.getElementById('event-filter-camera')?.value || '';
     const person = document.getElementById('event-filter-person')?.value || '';
     const type = document.getElementById('event-filter-type')?.value || '';
     const range = document.getElementById('event-filter-range')?.value || '';
-    let site = '';
+    let site = siteFilter;
     let camera = '';
     if (cameraRaw) {
-      try { const parsed = JSON.parse(cameraRaw); site = parsed.site || ''; camera = parsed.camera || ''; } catch (_) {}
+      try { const parsed = JSON.parse(cameraRaw); site = parsed.site || siteFilter; camera = parsed.camera || ''; } catch (_) {}
     }
     let from = '';
+    let to = '';
     if (range === 'today') {
       const now = new Date();
       from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString();
@@ -2232,17 +2372,66 @@
       from = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     } else if (range === '7d') {
       from = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+    } else if (range === 'custom') {
+      const fVal = document.getElementById('event-filter-from')?.value;
+      const tVal = document.getElementById('event-filter-to')?.value;
+      if (fVal && !Number.isNaN(Date.parse(fVal))) from = new Date(fVal).toISOString();
+      if (tVal && !Number.isNaN(Date.parse(tVal))) to = new Date(tVal).toISOString();
     }
-    return { site, camera, person, type, range, from };
+    const quick = eventsQuickFilter || '';
+    return { site, camera, person, type, range, from, to, quick };
   }
 
   function updateEventFilterResetButton() {
     const f = currentEventFilters();
-    const active = Boolean(f.site || f.camera || f.person || f.type || f.range);
+    const active = Boolean(f.site || f.camera || f.person || f.type || f.range || f.quick);
     document.getElementById('event-filter-reset')?.classList.toggle('d-none', !active);
+    document.getElementById('event-custom-dates')?.classList.toggle('d-none', f.range !== 'custom');
   }
 
-  ['event-filter-camera', 'event-filter-person', 'event-filter-type', 'event-filter-range'].forEach((id) => {
+  function applyEventsViewMode() {
+    const isGrid = eventsViewMode !== 'table';
+    document.getElementById('events-grid-wrap')?.classList.toggle('d-none', !isGrid);
+    document.getElementById('events-table-wrap')?.classList.toggle('d-none', isGrid);
+    document.getElementById('events-view-grid')?.classList.toggle('active', isGrid);
+    document.getElementById('events-view-table')?.classList.toggle('active', !isGrid);
+    const sizeSelect = document.getElementById('events-page-size');
+    if (sizeSelect && String(sizeSelect.value) !== String(EVENTS_PAGE_SIZE)) sizeSelect.value = String(EVENTS_PAGE_SIZE);
+  }
+  applyEventsViewMode();
+
+  function updateEventsBulkBar() {
+    const bar = document.getElementById('events-bulk-bar');
+    const countEl = document.getElementById('events-selected-count');
+    const checkAll = document.getElementById('events-table-check-all');
+    if (countEl) countEl.textContent = String(selectedEventIds.size);
+    bar?.classList.toggle('d-none', selectedEventIds.size === 0);
+    if (checkAll) {
+      const visibleIds = currentEventsList.map((e) => String(e.id));
+      checkAll.checked = visibleIds.length > 0 && visibleIds.every((id) => selectedEventIds.has(id));
+    }
+  }
+
+  function toggleEventSelection(eventId, checked) {
+    const key = String(eventId);
+    if (checked) selectedEventIds.add(key); else selectedEventIds.delete(key);
+    document.querySelectorAll(`[data-event-card="${key}"]`).forEach((el) => el.classList.toggle('is-selected', checked));
+    document.querySelectorAll(`[data-event-check="${key}"]`).forEach((el) => { el.checked = checked; });
+    updateEventsBulkBar();
+  }
+
+  document.getElementById('event-filter-site')?.addEventListener('change', () => {
+    const camSel = document.getElementById('event-filter-camera');
+    if (camSel) camSel.value = '';
+    syncEventCameraFilterOptions();
+    eventsPage = 1; eventsRenderSignature = '';
+    updateEventFilterResetButton();
+    loadEvents().catch((error) => showToast(error.message, 'danger'));
+  });
+  document.getElementById('event-camera-search')?.addEventListener('input', () => {
+    syncEventCameraFilterOptions();
+  });
+  ['event-filter-camera', 'event-filter-person', 'event-filter-type', 'event-filter-range', 'event-filter-from', 'event-filter-to'].forEach((id) => {
     document.getElementById(id)?.addEventListener('change', () => {
       eventsPage = 1;
       eventsRenderSignature = '';
@@ -2250,11 +2439,81 @@
       loadEvents().catch((error) => showToast(error.message, 'danger'));
     });
   });
+  document.querySelectorAll('#event-quick-chips [data-quick]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      eventsQuickFilter = btn.dataset.quick || '';
+      document.querySelectorAll('#event-quick-chips [data-quick]').forEach((b) => b.classList.toggle('active', b === btn));
+      eventsPage = 1; eventsRenderSignature = '';
+      updateEventFilterResetButton();
+      loadEvents().catch((error) => showToast(error.message, 'danger'));
+    });
+  });
+  document.getElementById('events-page-size')?.addEventListener('change', (e) => {
+    const next = Number(e.target.value);
+    if ([24, 48, 96].includes(next)) {
+      EVENTS_PAGE_SIZE = next;
+      localStorage.setItem('cameraai_events_page_size', String(next));
+      eventsPage = 1; eventsRenderSignature = '';
+      loadEvents().catch((error) => showToast(error.message, 'danger'));
+    }
+  });
+  document.getElementById('events-view-grid')?.addEventListener('click', () => {
+    eventsViewMode = 'grid'; localStorage.setItem('cameraai_events_view', 'grid');
+    applyEventsViewMode(); eventsRenderSignature = '';
+    loadEvents().catch(() => {});
+  });
+  document.getElementById('events-view-table')?.addEventListener('click', () => {
+    eventsViewMode = 'table'; localStorage.setItem('cameraai_events_view', 'table');
+    applyEventsViewMode(); eventsRenderSignature = '';
+    loadEvents().catch(() => {});
+  });
+  document.getElementById('events-select-all')?.addEventListener('click', () => {
+    currentEventsList.forEach((e) => toggleEventSelection(e.id, true));
+  });
+  document.getElementById('events-clear-select')?.addEventListener('click', () => {
+    [...selectedEventIds].forEach((id) => toggleEventSelection(id, false));
+    selectedEventIds.clear();
+    updateEventsBulkBar();
+  });
+  document.getElementById('events-table-check-all')?.addEventListener('change', (e) => {
+    const on = Boolean(e.target.checked);
+    currentEventsList.forEach((ev) => toggleEventSelection(ev.id, on));
+  });
+  document.getElementById('events-bulk-ack')?.addEventListener('click', async () => {
+    const ids = [...selectedEventIds].map(Number).filter(Boolean);
+    if (!ids.length) return;
+    try {
+      await Promise.all(ids.map((id) => api(`/api/events/${id}`, { method: 'PATCH', body: JSON.stringify({ acknowledged: true }) })));
+      selectedEventIds.clear(); updateEventsBulkBar();
+      eventsRenderSignature = '';
+      await loadEvents();
+      showToast(`Đã đánh dấu đã xem ${ids.length} sự kiện`, 'success');
+    } catch (error) { showToast(error.message, 'danger'); }
+  });
+  document.getElementById('events-bulk-delete')?.addEventListener('click', async () => {
+    const ids = [...selectedEventIds].map(Number).filter(Boolean);
+    if (!ids.length) return;
+    if (!confirm(`Xóa vĩnh viễn ${ids.length} sự kiện (kèm ảnh và clip)?`)) return;
+    try {
+      await api('/api/events/bulk', { method: 'DELETE', body: JSON.stringify({ ids }) });
+      selectedEventIds.clear(); updateEventsBulkBar();
+      eventsRenderSignature = '';
+      await loadEvents();
+      showToast(`Đã xóa ${ids.length} sự kiện`, 'success');
+    } catch (error) { showToast(error.message, 'danger'); }
+  });
   document.getElementById('event-filter-reset')?.addEventListener('click', () => {
+    if (document.getElementById('event-filter-site')) document.getElementById('event-filter-site').value = '';
+    if (document.getElementById('event-camera-search')) document.getElementById('event-camera-search').value = '';
+    syncEventCameraFilterOptions();
     document.getElementById('event-filter-camera').value = '';
     document.getElementById('event-filter-person').value = '';
     document.getElementById('event-filter-type').value = '';
     document.getElementById('event-filter-range').value = '';
+    if (document.getElementById('event-filter-from')) document.getElementById('event-filter-from').value = '';
+    if (document.getElementById('event-filter-to')) document.getElementById('event-filter-to').value = '';
+    eventsQuickFilter = '';
+    document.querySelectorAll('#event-quick-chips [data-quick]').forEach((b) => b.classList.toggle('active', !b.dataset.quick));
     eventsPage = 1;
     eventsRenderSignature = '';
     updateEventFilterResetButton();
@@ -2327,7 +2586,7 @@
   async function loadEvents() {
     const requestId = ++eventsRequest;
     const filters = currentEventFilters();
-    const filterKey = JSON.stringify([filters.site, filters.camera, filters.person, filters.type, filters.range]);
+    const filterKey = JSON.stringify([filters.site, filters.camera, filters.person, filters.type, filters.range, filters.from, filters.to, filters.quick, EVENTS_PAGE_SIZE]);
     const cacheKey = `${getApiKey()}:${eventsPage}:${filterKey}`;
     if (cacheKey !== eventsCacheKey) { eventsCache = new Map(); eventsCacheKey = cacheKey; }
     const known = Object.fromEntries([...eventsCache].map(([id, row]) => [id, row._version]));
@@ -2337,6 +2596,9 @@
     if (filters.person) params.set('person', filters.person);
     if (filters.type) params.set('type', filters.type);
     if (filters.from) params.set('from', filters.from);
+    if (filters.to) params.set('to', filters.to);
+    if (filters.quick === 'unack') params.set('acknowledged', 'false');
+    if (filters.quick === 'video') params.set('videoStatus', 'ready');
     const response = await fetch(`/api/events?${params}`, {
       credentials: 'same-origin',
       headers: { Authorization: `Bearer ${getApiKey()}` },
@@ -2346,8 +2608,11 @@
     if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
     if (requestId !== eventsRequest || cacheKey !== `${getApiKey()}:${eventsPage}:${filterKey}`) return;
     for (const row of payload.rows) eventsCache.set(String(row.id), row);
-    const events = payload.manifest.map(item => eventsCache.get(String(item.id))).filter(Boolean);
+    let events = payload.manifest.map(item => eventsCache.get(String(item.id))).filter(Boolean);
     eventsCache = new Map(events.map(row => [String(row.id), row]));
+    if (filters.quick === 'unknown') {
+      events = events.filter((e) => e.type !== 'Vehicle' && !e.person_label);
+    }
     currentEventsList = events;
     const total = Number(payload.total);
     const totalPages = Math.max(1, Math.ceil(total / EVENTS_PAGE_SIZE));
@@ -2355,28 +2620,44 @@
     const pagination = document.getElementById('events-pagination');
     pagination.classList.toggle('d-none', total <= EVENTS_PAGE_SIZE);
     document.getElementById('events-empty')?.classList.toggle('d-none', events.length > 0);
+    const totalBadge = document.getElementById('events-total-badge');
+    if (totalBadge) totalBadge.textContent = total ? `${total.toLocaleString()} sự kiện` : '';
     const start = total ? (eventsPage - 1) * EVENTS_PAGE_SIZE + 1 : 0;
     document.getElementById('events-page-info').textContent = `Hiển thị ${start}–${Math.min(eventsPage * EVENTS_PAGE_SIZE, total)} / ${total} sự kiện · Trang ${eventsPage}/${totalPages}`;
     document.getElementById('events-prev').disabled = eventsPage <= 1;
     document.getElementById('events-next').disabled = eventsPage >= totalPages;
+
     const body = document.getElementById('events-body');
-    const signature = JSON.stringify([document.documentElement.lang, eventsPage, filterKey, total, events, cameras.map((camera) => [camera.siteId, camera.stream, camera.cameraName, camera.cameraId])]);
+    const grid = document.getElementById('events-grid');
+    const signature = JSON.stringify([document.documentElement.lang, eventsViewMode, eventsPage, filterKey, total, events, cameras.map((camera) => [camera.siteId, camera.stream, camera.cameraName, camera.cameraId])]);
     if (signature === eventsRenderSignature) return;
     eventsRenderSignature = signature;
-    const markup = events
-      .map(
-        (e) => {
-          const isVehicle = e.type === 'Vehicle';
-          const personCell = isVehicle
-            ? '<span class="badge bg-orange-lt"><i class="ti ti-car me-1"></i>Phương tiện</span>'
-            : (e.person_label
-              ? `<span class="badge bg-green-lt"><i class="ti ti-user-check me-1"></i>${escapeHtml(e.person_label)}</span>`
-              : `<span class="text-secondary">${t('unknown')}</span>`);
-          return `<tr>
-          <td class="text-nowrap">${escapeHtml(formatDateTime(e.timestamp))}</td>
-          <td><a href="${escapeHtml(cameraDetailHref(e.site_id, e.camera))}" class="fw-semibold text-reset">${escapeHtml(cameraDisplayName(e.site_id, e.camera))}</a></td>
-          <td>${personCell}</td>
-          <td>${storageBackendBadge(e.storage_backend)}</td>
+
+    const siteNameOf = (siteId) => {
+      const cam = cameras.find((c) => c.siteId === siteId);
+      return cam?.siteName || sites.find((s) => s.id === siteId)?.name || siteId || '';
+    };
+
+    const renderPersonBadge = (e) => {
+      if (e.type === 'Vehicle') return '<span class="badge bg-orange-lt"><i class="ti ti-car me-1"></i>Phương tiện</span>';
+      if (e.person_label) return `<span class="badge bg-green-lt"><i class="ti ti-user-check me-1"></i>${escapeHtml(e.person_label)}</span>`;
+      return `<span class="badge bg-secondary-lt text-secondary">${t('unknown')}</span>`;
+    };
+
+    if (eventsViewMode === 'table') {
+      if (grid) { revokeBlobImages(grid); grid.innerHTML = ''; }
+      const markup = events.map((e) => {
+        const checked = selectedEventIds.has(String(e.id));
+        const videoBackend = e.video_storage_backend || e.storage_backend;
+        return `<tr class="${e.acknowledged ? 'text-secondary' : ''}">
+          <td><input type="checkbox" class="form-check-input m-0" data-event-check="${e.id}" ${checked ? 'checked' : ''} onchange="toggleEventSelection(${e.id}, this.checked)" /></td>
+          <td class="text-nowrap">${!e.acknowledged ? '<span class="event-unread-dot me-1" title="Chưa xem"></span>' : ''}${escapeHtml(formatDateTime(e.timestamp))}</td>
+          <td>
+            <a href="${escapeHtml(cameraDetailHref(e.site_id, e.camera))}" class="fw-semibold text-reset d-block">${escapeHtml(cameraDisplayName(e.site_id, e.camera))}</a>
+            <span class="text-secondary small">${escapeHtml(siteNameOf(e.site_id))}</span>
+          </td>
+          <td>${renderPersonBadge(e)}</td>
+          <td>${storageBackendBadge(videoBackend)}</td>
           <td>
             <div class="d-flex align-items-center gap-2 flex-wrap">
               ${e.image_key ? `<button type="button" class="event-thumb-btn" onclick="openEventMedia(${e.id}, 'image')" title="Phóng to ảnh"><img data-event-image="${e.id}" alt="Event ${e.id}" width="96" height="54" class="bg-secondary-lt" /><span class="event-thumb-zoom"><i class="ti ti-zoom-in"></i></span></button>` : ''}
@@ -2386,7 +2667,7 @@
                   : e.video_status === 'recording'
                   ? `<span class="badge bg-yellow-lt">${t('saving_clip')}</span>`
                   : e.video_status === 'error'
-                  ? `<span class="text-danger small" title="${escapeHtml(e.video_error || '')}">${t('clip_error')}: ${escapeHtml(e.video_error || '')}</span>`
+                  ? `<span class="text-danger small" title="${escapeHtml(e.video_error || '')}">${t('clip_error')}</span>`
                   : safeHttpUrl(e.video_link)
                   ? `<a class="btn btn-sm btn-outline-secondary" href="${safeHttpUrl(e.video_link)}" target="_blank" rel="noopener noreferrer">${t('view')}</a>`
                   : ''
@@ -2394,18 +2675,74 @@
             </div>
           </td>
         </tr>`;
-        }
-      )
-      .join('');
-    revokeBlobImages(body);
-    body.innerHTML = markup;
+      }).join('');
+      revokeBlobImages(body);
+      body.innerHTML = markup;
+    } else {
+      if (body) { revokeBlobImages(body); body.innerHTML = ''; }
+      const gridMarkup = events.map((e) => {
+        const checked = selectedEventIds.has(String(e.id));
+        const hasVideo = Boolean(e.video_key);
+        const primaryMode = hasVideo ? 'video' : 'image';
+        const videoBackend = e.video_storage_backend || e.storage_backend;
+        return `<div class="col">
+          <div class="event-card ${checked ? 'is-selected' : ''} ${e.acknowledged ? 'is-ack' : ''}" data-event-card="${e.id}">
+            <div class="event-card-media" onclick="openEventMedia(${e.id}, '${primaryMode}')">
+              ${e.image_key
+                ? `<img data-event-image="${e.id}" alt="Event ${e.id}" loading="lazy" />`
+                : `<div class="event-card-placeholder"><i class="ti ti-video"></i></div>`}
+              <div class="event-card-play">
+                <div class="event-card-play-btn" title="${hasVideo ? 'Xem clip' : 'Xem ảnh'}">
+                  <i class="ti ${hasVideo ? 'ti-player-play-filled' : 'ti-zoom-in'}"></i>
+                </div>
+              </div>
+              <div class="event-card-top">
+                <input type="checkbox" class="event-card-check" data-event-check="${e.id}" ${checked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleEventSelection(${e.id}, this.checked)" title="Chọn sự kiện" />
+                <div class="d-flex gap-1 align-items-center">
+                  ${e.video_status === 'recording' ? `<span class="badge bg-yellow text-dark">${t('saving_clip')}</span>` : ''}
+                  ${e.video_status === 'error' ? `<span class="badge bg-danger" title="${escapeHtml(e.video_error || '')}">${t('clip_error')}</span>` : ''}
+                  ${hasVideo ? '<span class="badge bg-dark bg-opacity-75 text-white"><i class="ti ti-video me-1"></i>Clip</span>' : ''}
+                </div>
+              </div>
+              <div class="event-card-time">
+                <span>${!e.acknowledged ? '<span class="event-unread-dot me-1"></span>' : ''}${escapeHtml(formatDateTime(e.timestamp))}</span>
+              </div>
+            </div>
+            <div class="event-card-body">
+              <div class="d-flex justify-content-between align-items-start gap-2">
+                <div class="min-w-0">
+                  <a href="${escapeHtml(cameraDetailHref(e.site_id, e.camera))}" class="event-card-cam text-reset text-decoration-none d-block" title="${escapeHtml(cameraDisplayName(e.site_id, e.camera))}">${escapeHtml(cameraDisplayName(e.site_id, e.camera))}</a>
+                  <div class="event-card-site">${escapeHtml(siteNameOf(e.site_id))}</div>
+                </div>
+                ${storageBackendBadge(videoBackend)}
+              </div>
+              <div class="d-flex justify-content-between align-items-center gap-1 mt-auto pt-1">
+                <div class="text-truncate">${renderPersonBadge(e)}</div>
+                <div class="d-flex gap-1 flex-shrink-0">
+                  ${e.image_key ? `<button type="button" class="btn btn-sm btn-icon btn-ghost-secondary" onclick="openEventMedia(${e.id}, 'image')" title="Xem ảnh"><i class="ti ti-photo"></i></button>` : ''}
+                  <button type="button" class="btn btn-sm btn-icon ${e.acknowledged ? 'btn-ghost-success' : 'btn-ghost-secondary'}" onclick="toggleEventAck(${e.id}, ${!e.acknowledged})" title="${e.acknowledged ? 'Đánh dấu chưa xem' : 'Đánh dấu đã xem'}"><i class="ti ${e.acknowledged ? 'ti-circle-check-filled' : 'ti-circle-check'}"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      if (grid) {
+        revokeBlobImages(grid);
+        grid.innerHTML = gridMarkup;
+      }
+    }
+    updateEventsBulkBar();
     hydrateCameraFallbacks(events);
     hydrateEventImages();
   }
 
   function storageBackendBadge(backend) {
+    if (backend === 'platform_gdrive') {
+      return '<span class="badge bg-teal-lt" title="Lưu trữ tầng lạnh Google Drive 5TB"><i class="ti ti-brand-google-drive me-1"></i>Drive 5TB</span>';
+    }
     const normalized = (backend || 'r2').split('-')[0];
-    const labels = { r2: 'Mặc định (R2)', s3: 'S3', gdrive: 'Google Drive' };
+    const labels = { r2: 'R2', s3: 'S3', gdrive: 'Drive' };
     const colors = { r2: 'bg-blue-lt', s3: 'bg-azure-lt', gdrive: 'bg-green-lt' };
     return `<span class="badge ${colors[normalized] || 'bg-secondary-lt'}">${escapeHtml(storagePoolNames[backend] || labels[normalized] || normalized)}</span>`;
   }
@@ -2436,15 +2773,88 @@
     }));
   }
 
-  async function hydrateEventImages() {
-    await Promise.all([...document.querySelectorAll('[data-event-image]')].map(async (img) => {
-      const res = await fetch(`/api/events/${img.dataset.eventImage}/image`, {
-        headers: { Authorization: `Bearer ${getApiKey()}` },
-      });
-      if (!res.ok) return;
-      img.src = URL.createObjectURL(await res.blob());
-    }));
+  let eventImageObserver = null;
+  function hydrateEventImages() {
+    if (eventImageObserver) { eventImageObserver.disconnect(); eventImageObserver = null; }
+    const imgs = [...document.querySelectorAll('[data-event-image]')];
+    if (!imgs.length) return;
+    const queue = [];
+    let inflight = 0;
+    const MAX_CONCURRENT = 6;
+    const pump = () => {
+      while (inflight < MAX_CONCURRENT && queue.length) {
+        const img = queue.shift();
+        if (!img.isConnected || img.dataset.loaded === '1') continue;
+        img.dataset.loaded = '1';
+        inflight += 1;
+        fetch(`/api/events/${img.dataset.eventImage}/image`, {
+          headers: { Authorization: `Bearer ${getApiKey()}` },
+        }).then(async (res) => {
+          if (!res.ok || !img.isConnected) return;
+          img.src = URL.createObjectURL(await res.blob());
+        }).catch(() => {}).finally(() => {
+          inflight -= 1;
+          pump();
+        });
+      }
+    };
+    if (typeof IntersectionObserver === 'function') {
+      eventImageObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          eventImageObserver?.unobserve(entry.target);
+          queue.push(entry.target);
+        }
+        pump();
+      }, { rootMargin: '220px' });
+      imgs.forEach((img) => eventImageObserver.observe(img));
+    } else {
+      queue.push(...imgs);
+      pump();
+    }
   }
+
+  async function toggleEventAck(eventId, acknowledged) {
+    try {
+      await api(`/api/events/${encodeURIComponent(eventId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ acknowledged: Boolean(acknowledged) }),
+      });
+      const row = currentEventsList.find((item) => String(item.id) === String(eventId));
+      if (row) row.acknowledged = Boolean(acknowledged);
+      eventsRenderSignature = '';
+      await loadEvents();
+      if (String(currentModalEventId) === String(eventId)) openEventMedia(eventId, currentModalMode);
+    } catch (error) { showToast(error.message, 'danger'); }
+  }
+
+  function setEventPlaybackRate(rate) {
+    currentPlaybackRate = rate;
+    localStorage.setItem('cameraai_playback_rate', String(rate));
+    const video = document.querySelector('#event-media-body video');
+    if (video) video.playbackRate = rate;
+    document.querySelectorAll('#event-media-footer .event-speed-btn').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.rate) === rate);
+    });
+  }
+
+  function stepEventMedia(delta) {
+    if (currentModalEventId == null || !currentEventsList.length) return;
+    const idx = currentEventsList.findIndex((item) => String(item.id) === String(currentModalEventId));
+    if (idx < 0) return;
+    const next = currentEventsList[idx + delta];
+    if (!next) return;
+    const mode = next.video_key ? (currentModalMode === 'image' ? 'image' : 'video') : 'image';
+    openEventMedia(next.id, mode);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    const modalEl = document.getElementById('event-media-modal');
+    if (!modalEl?.classList.contains('show')) return;
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepEventMedia(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); stepEventMedia(1); }
+  });
 
   let eventMediaBlobUrl = null;
   function revokeEventMediaBlob() {
@@ -2455,11 +2865,18 @@
     const video = body?.querySelector('video');
     if (video) { video.pause(); video.removeAttribute('src'); video.load(); }
     if (body) body.innerHTML = '';
+    currentModalEventId = null;
     revokeEventMediaBlob();
   });
 
   async function openEventMedia(eventId, mode = 'image') {
     const row = currentEventsList.find((item) => String(item.id) === String(eventId));
+    const idx = currentEventsList.findIndex((item) => String(item.id) === String(eventId));
+    const hasPrev = idx > 0;
+    const hasNext = idx >= 0 && idx < currentEventsList.length - 1;
+    currentModalEventId = eventId;
+    currentModalMode = mode;
+
     const modalEl = document.getElementById('event-media-modal');
     const titleEl = document.getElementById('event-media-title');
     const subEl = document.getElementById('event-media-subtitle');
@@ -2470,14 +2887,29 @@
     const camName = row ? cameraDisplayName(row.site_id, row.camera) : `Sự kiện #${eventId}`;
     const who = row ? (row.type === 'Vehicle' ? 'Phương tiện' : (row.person_label || t('unknown'))) : '';
     titleEl.textContent = `${camName}${who ? ` · ${who}` : ''}`;
-    subEl.textContent = row ? formatDateTime(row.timestamp) : '';
+    subEl.textContent = row ? `${formatDateTime(row.timestamp)}${idx >= 0 ? ` · ${idx + 1}/${currentEventsList.length}` : ''}` : '';
     bodyEl.innerHTML = '<div class="py-5 text-white-50"><span class="spinner-border me-2"></span>Đang tải dữ liệu…</div>';
 
     const switchButtons = [];
     if (row?.image_key && mode !== 'image') switchButtons.push(`<button type="button" class="btn btn-outline-secondary btn-sm" onclick="openEventMedia(${eventId}, 'image')"><i class="ti ti-photo me-1"></i>Xem ảnh</button>`);
     if (row?.video_key && mode !== 'video') switchButtons.push(`<button type="button" class="btn btn-primary btn-sm" onclick="openEventMedia(${eventId}, 'video')"><i class="ti ti-player-play me-1"></i>Xem clip</button>`);
+    const navButtons = `
+      <div class="btn-group btn-group-sm">
+        <button type="button" class="btn btn-outline-secondary" ${hasPrev ? '' : 'disabled'} onclick="stepEventMedia(-1)" title="Sự kiện trước (←)"><i class="ti ti-chevron-left"></i></button>
+        <button type="button" class="btn btn-outline-secondary" ${hasNext ? '' : 'disabled'} onclick="stepEventMedia(1)" title="Sự kiện tiếp (→)"><i class="ti ti-chevron-right"></i></button>
+      </div>`;
+    const speedButtons = mode === 'video' ? `
+      <div class="btn-group btn-group-sm">
+        ${[1, 1.5, 2, 4].map((r) => `<button type="button" class="btn btn-outline-secondary event-speed-btn ${currentPlaybackRate === r ? 'active' : ''}" data-rate="${r}" onclick="setEventPlaybackRate(${r})">${r}x</button>`).join('')}
+      </div>` : '';
+    const ackBtn = row ? `<button type="button" class="btn btn-sm ${row.acknowledged ? 'btn-success' : 'btn-outline-success'}" onclick="toggleEventAck(${eventId}, ${!row.acknowledged})"><i class="ti ti-check me-1"></i>${row.acknowledged ? 'Đã xem' : 'Đánh dấu đã xem'}</button>` : '';
     const camLink = row ? `<a class="btn btn-outline-primary btn-sm" href="${escapeHtml(cameraDetailHref(row.site_id, row.camera))}"><i class="ti ti-video me-1"></i>Mở camera</a>` : '';
-    footerEl.innerHTML = `<div class="d-flex gap-2">${switchButtons.join('')}${camLink}</div><button type="button" class="btn btn-sm" data-bs-dismiss="modal">Đóng</button>`;
+    footerEl.innerHTML = `
+      <div class="d-flex flex-wrap gap-2 align-items-center">${navButtons}${switchButtons.join('')}${speedButtons}${ackBtn}${camLink}</div>
+      <div class="d-flex gap-2 align-items-center">
+        <a id="event-media-download" class="btn btn-outline-secondary btn-sm d-none" download><i class="ti ti-download me-1"></i>Tải về</a>
+        <button type="button" class="btn btn-sm" data-bs-dismiss="modal">Đóng</button>
+      </div>`;
 
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
     revokeEventMediaBlob();
@@ -2487,14 +2919,25 @@
         headers: { Authorization: `Bearer ${getApiKey()}` },
       });
       if (!res.ok) throw new Error(`Không tải được ${mode === 'video' ? 'video' : 'ảnh'} (HTTP ${res.status})`);
+      if (String(currentModalEventId) !== String(eventId) || currentModalMode !== mode) return;
       eventMediaBlobUrl = URL.createObjectURL(await res.blob());
+      const dl = document.getElementById('event-media-download');
+      if (dl) {
+        dl.href = eventMediaBlobUrl;
+        dl.download = `event-${eventId}.${mode === 'video' ? 'mp4' : 'jpg'}`;
+        dl.classList.remove('d-none');
+      }
       if (mode === 'video') {
         bodyEl.innerHTML = `<video controls autoplay playsinline src="${eventMediaBlobUrl}" style="display:block;width:100%;max-height:74vh;background:#000"></video>`;
+        const v = bodyEl.querySelector('video');
+        if (v) v.playbackRate = currentPlaybackRate;
       } else {
         bodyEl.innerHTML = `<img src="${eventMediaBlobUrl}" alt="Event ${eventId}" style="display:block;margin:0 auto;max-width:100%;max-height:74vh;object-fit:contain" />`;
       }
     } catch (error) {
-      bodyEl.innerHTML = `<div class="py-5 text-danger"><i class="ti ti-alert-circle me-1"></i>${escapeHtml(error.message)}</div>`;
+      if (String(currentModalEventId) === String(eventId)) {
+        bodyEl.innerHTML = `<div class="py-5 text-danger"><i class="ti ti-alert-circle me-1"></i>${escapeHtml(error.message)}</div>`;
+      }
     }
   }
 

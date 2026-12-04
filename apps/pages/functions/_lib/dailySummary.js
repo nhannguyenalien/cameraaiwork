@@ -270,7 +270,7 @@ export function yesterday(now = new Date()) {
 
 async function dayEvents(db, accountId, day, camera = "") {
   const result = await db.execute({
-    sql: `SELECT e.id, e.camera, COALESCE(NULLIF(c.name, ''), e.camera) AS camera_name, e.timestamp, e.person_id, e.threat_level, e.scene_json, e.video_key,
+    sql: `SELECT e.id, e.site_id, e.camera, COALESCE(NULLIF(c.name, ''), e.camera) AS camera_name, e.timestamp, e.person_id, e.threat_level, e.scene_json, e.video_key,
                  COALESCE(e.video_storage_backend, e.storage_backend, 'r2') AS storage_backend,
                  (SELECT COUNT(*) FROM event_people p WHERE p.event_id = e.id) AS people_count
           FROM events e LEFT JOIN cameras c ON c.id = e.camera AND c.account_id = e.account_id
@@ -281,6 +281,100 @@ async function dayEvents(db, accountId, day, camera = "") {
     args: [accountId, TZ(), day, camera, camera],
   });
   return result.rows;
+}
+
+const RELAY_POLL_MS = 3000;
+const RELAY_TIMEOUT_MS = 6 * 60_000;
+
+async function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+// Offload heavy ffmpeg + voice mixing to one of the account's own site relays
+// so Coolify spends 0% CPU on video encoding. Returns null if no relay supports
+// `/internal/summary-jobs` or the relay is unreachable/busy.
+export async function renderSummaryViaRelay(env, accountId, clips, { timeline, cues = [], pollMs = RELAY_POLL_MS, timeoutMs = RELAY_TIMEOUT_MS } = {}) {
+  if (env.DAILY_SUMMARY_RELAY === "off") return null;
+  const db = getDb(env, "_lib.dailySummary");
+  const preferredSiteId = clips[0]?.site_id || "";
+  const sites = await db.execute({
+    sql: `SELECT id, relay_url, relay_secret
+          FROM sites
+          WHERE account_id = ? AND relay_url IS NOT NULL AND relay_secret IS NOT NULL
+          ORDER BY (CASE WHEN id = ? THEN 0 ELSE 1 END) ASC, id ASC`,
+    args: [accountId, preferredSiteId],
+  });
+  if (!sites.rows.length) return null;
+
+  const payload = {
+    tz: TZ(),
+    clipSeconds: CLIP_SECONDS,
+    fade: FADE,
+    timeline,
+    clips: clips.map((c) => ({ id: c.id, timestamp: c.timestamp, camera: c.camera, camera_name: c.camera_name })),
+    cues: cues.map((c) => ({
+      ...(c.clipId != null ? { clipId: c.clipId } : { at: c.at || 0 }),
+      format: c.speech.format,
+      base64: Buffer.from(c.speech.bytes).toString("base64"),
+    })),
+  };
+
+  for (const site of sites.rows) {
+    const base = String(site.relay_url).replace(/\/$/, "");
+    const headers = { "x-relay-secret": site.relay_secret, "content-type": "application/json" };
+    let jobId;
+    try {
+      const started = await fetch(`${base}/internal/summary-jobs`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (!started.ok) continue;
+      const body = await started.json().catch(() => ({}));
+      if (!body.jobId) continue;
+      jobId = body.jobId;
+    } catch {
+      continue;
+    }
+
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      await sleep(pollMs);
+      let state;
+      try {
+        const res = await fetch(`${base}/internal/summary-jobs/${encodeURIComponent(jobId)}`, {
+          headers: { "x-relay-secret": site.relay_secret },
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (!res.ok) break;
+        state = await res.json();
+      } catch {
+        break;
+      }
+      if (state.status === "ready") {
+        const download = await fetch(`${base}/internal/summary-jobs/${encodeURIComponent(jobId)}/result`, {
+          headers: { "x-relay-secret": site.relay_secret },
+          signal: AbortSignal.timeout(90_000),
+        });
+        if (!download.ok) break;
+        const bytes = Buffer.from(await download.arrayBuffer());
+        const usedSet = new Set((state.usedIds || []).map(String));
+        const usedClips = usedSet.size ? clips.filter((c) => usedSet.has(String(c.id))) : clips;
+        return { bytes, used: Number(state.used) || usedClips.length, usedClips, voiceMixed: true, renderedBy: "relay" };
+      }
+      if (state.status === "error") {
+        console.error(`[daily-summary] relay ${site.id} render error:`, state.error);
+        break;
+      }
+    }
+    await fetch(`${base}/internal/summary-jobs/${encodeURIComponent(jobId)}`, {
+      method: "DELETE",
+      headers: { "x-relay-secret": site.relay_secret },
+      signal: AbortSignal.timeout(10_000),
+    }).catch(() => {});
+  }
+  return null;
 }
 
 // Build (or rebuild) one account's summary for `day` (YYYY-MM-DD).
@@ -301,18 +395,50 @@ export async function generateDailySummary(env, accountId, day, deps = {}, camer
       await db.execute({ sql: "UPDATE daily_summaries SET status = 'empty', event_count = 0, clip_count = 0, finished_at = CURRENT_TIMESTAMP WHERE account_id = ? AND day = ?::date AND camera = ?", args: [accountId, day, camera] });
       return { status: "empty" };
     }
-    let { bytes, used, usedClips = clips } = await (deps.render || renderSummary)(env, accountId, clips, { timeline: { hourly: hourlyCounts(events), allMs: events.map((e) => new Date(e.timestamp).getTime()).sort((a, b) => a - b) } });
+
+    const timeline = { hourly: hourlyCounts(events), allMs: events.map((e) => new Date(e.timestamp).getTime()).sort((a, b) => a - b) };
+    const candidateCues = [];
+    clips.forEach((clip) => { const text = sceneCue(clip, TZ()); if (text) candidateCues.push({ clipId: clip.id, text }); });
+    const intro = introText({ day, totalEvents: events.length, hourly: timeline.hourly, cameraName, alerts: candidateCues.length });
+
+    let rendered = null;
+    if (!deps.render) {
+      // Pre-synthesize lightweight TTS audio cues so the customer's relay can
+      // both encode video AND mix voice locally (0% ffmpeg CPU on Coolify).
+      const preCues = [];
+      if (env.DAILY_SUMMARY_VOICE !== "off") {
+        try {
+          for (const item of [{ at: 0, text: intro }, ...candidateCues]) {
+            const speech = await (deps.speech || synthesizeSpeech)(env, accountId, item.text);
+            if (speech) preCues.push({ ...item, speech });
+          }
+        } catch (error) { console.error("[daily-summary] relay voice synth skipped:", error.message || error); }
+      }
+      rendered = await (deps.relayRender || renderSummaryViaRelay)(env, accountId, clips, { timeline, cues: preCues }).catch((error) => {
+        console.error("[daily-summary] relay offload failed:", error.message || error);
+        return null;
+      });
+    }
+
+    if (!rendered) {
+      if (env.DAILY_SUMMARY_SERVER_FALLBACK === "off") {
+        throw new Error("Máy trạm (relay) đang ngoại tuyến nên chưa thể dựng video tóm tắt");
+      }
+      rendered = await (deps.render || renderSummary)(env, accountId, clips, { timeline });
+    }
+
+    let { bytes, used, usedClips = clips, voiceMixed = false, renderedBy = "server" } = rendered;
     // Voice: a short general intro, plus one line per scene that the high-security
     // analysis already described. No AI call here, nothing is guessed from frames.
     const cueTexts = [];
     usedClips.forEach((clip, i) => { const text = sceneCue(clip, TZ()); if (text) cueTexts.push({ at: i * CLIP_SECONDS, text }); });
-    const intro = introText({ day, totalEvents: events.length, hourly: hourlyCounts(events), cameraName, alerts: cueTexts.length });
-    let narration = intro;
+    const finalIntro = introText({ day, totalEvents: events.length, hourly: timeline.hourly, cameraName, alerts: cueTexts.length });
+    let narration = finalIntro;
     if (cueTexts.length) narration += "\n" + cueTexts.map((c) => c.text).join("\n");
-    if (env.DAILY_SUMMARY_VOICE !== "off") {
+    if (!voiceMixed && env.DAILY_SUMMARY_VOICE !== "off") {
       try {
         const cues = [];
-        for (const item of [{ at: 0, text: intro }, ...cueTexts]) {
+        for (const item of [{ at: 0, text: finalIntro }, ...cueTexts]) {
           const speech = await (deps.speech || synthesizeSpeech)(env, accountId, item.text);
           if (speech) cues.push({ at: item.at, speech });
         }
@@ -335,7 +461,7 @@ export async function generateDailySummary(env, accountId, day, deps = {}, camer
     if (telegram && bytes.length < 49 * 1024 * 1024) {
       await (deps.sendVideo || sendVideoAlert)(telegram, bytes, narration.slice(0, 1000)).catch((e) => console.error("[daily-summary] telegram", e.message || e));
     }
-    return { status: "ready", clips: used, events: events.length, key, backend };
+    return { status: "ready", clips: used, events: events.length, key, backend, renderedBy };
   } catch (error) {
     await db.execute({ sql: "UPDATE daily_summaries SET status = 'error', error = ?, finished_at = CURRENT_TIMESTAMP WHERE account_id = ? AND day = ?::date AND camera = ?", args: [String(error.message || error).slice(0, 300), accountId, day, camera] });
     throw error;

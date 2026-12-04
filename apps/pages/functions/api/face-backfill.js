@@ -2,7 +2,7 @@ import { getDb } from "../_lib/db.js";
 import { findOrCreatePerson } from "../_lib/faceMatch.js";
 import { getSiteUnscoped } from "../_lib/sites.js";
 import { errorJson, json, withErrorHandling } from "../_lib/http.js";
-import { getObject } from "../_lib/objectStorage.js";
+import { eventVideoBackend, getObject } from "../_lib/objectStorage.js";
 
 async function authenticate(request, env, siteId) {
   if (!siteId) return null;
@@ -22,14 +22,19 @@ export const onRequestGet = withErrorHandling(async ({ request, env }) => {
   if (url.searchParams.get("action") === "media") {
     const eventId = Number(url.searchParams.get("eventId"));
     const kind = url.searchParams.get("kind") === "video" ? "video" : "image";
+    const accountScope = url.searchParams.get("scope") === "account";
     if (!Number.isSafeInteger(eventId) || eventId <= 0) return errorJson("eventId không hợp lệ", 400);
     const result = await db.execute({
-      sql: "SELECT image_key, video_key, storage_backend FROM events WHERE id = ? AND site_id = ? AND account_id = ?",
-      args: [eventId, site.id, site.account_id],
+      sql: accountScope
+        ? "SELECT image_key, video_key, storage_backend, video_storage_backend FROM events WHERE id = ? AND account_id = ?"
+        : "SELECT image_key, video_key, storage_backend, video_storage_backend FROM events WHERE id = ? AND site_id = ? AND account_id = ?",
+      args: accountScope ? [eventId, site.account_id] : [eventId, site.id, site.account_id],
     });
-    const key = kind === "video" ? result.rows[0]?.video_key : result.rows[0]?.image_key;
+    const row = result.rows[0];
+    const key = kind === "video" ? row?.video_key : row?.image_key;
     if (!key) return errorJson("Không tìm thấy media", 404);
-    const object = await getObject(env, site.account_id, result.rows[0].storage_backend || "r2", key);
+    const backend = kind === "video" ? eventVideoBackend(row) : (row.storage_backend || "r2");
+    const object = await getObject(env, site.account_id, backend, key);
     if (!object) return errorJson("Không tìm thấy media", 404);
     return new Response(object.body, {
       headers: {

@@ -40,6 +40,7 @@ const { parseLiveRequest } = require("./live-auth");
 const { createViewerLimiter } = require("./viewer-limit");
 const { createTalkback } = require("./talkback");
 const { createVoiceGuard } = require("./voice-guard");
+const { createDailySummaryWorker } = require("./daily-summary-worker");
 const {
   validateCamera,
   publicCamera,
@@ -208,6 +209,41 @@ app.get("/internal/clip.mp4", requireSecret, async (req, res) => {
 
 app.use("/internal/ai", requireSecret, (req, res) => {
   proxy.web(req, res, { target: config.aiWorkerUrl });
+});
+
+// Offloaded Daily Summary rendering (runs ffmpeg + audio mixing on this site's
+// machine so the central Coolify server spends 0% CPU on video encoding).
+const dailySummaryWorker = createDailySummaryWorker(config);
+
+app.post("/internal/summary-jobs", requireSecret, express.json({ limit: "25mb" }), (req, res) => {
+  try {
+    const job = dailySummaryWorker.start(req.body || {});
+    res.status(202).json(job);
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message || "Không thể khởi chạy dựng video tóm tắt" });
+  }
+});
+
+app.get("/internal/summary-jobs/:jobId", requireSecret, (req, res) => {
+  const info = dailySummaryWorker.status(req.params.jobId);
+  if (!info) return res.status(404).json({ error: "Job not found" });
+  res.json(info);
+});
+
+app.get("/internal/summary-jobs/:jobId/result", requireSecret, async (req, res) => {
+  try {
+    const bytes = await dailySummaryWorker.takeResult(req.params.jobId);
+    if (!bytes) return res.status(404).json({ error: "Summary result not ready" });
+    res.set("Cache-Control", "private, no-store");
+    res.type("video/mp4").send(bytes);
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Không đọc được file tóm tắt" });
+  }
+});
+
+app.delete("/internal/summary-jobs/:jobId", requireSecret, async (req, res) => {
+  await dailySummaryWorker.cleanup(req.params.jobId);
+  res.json({ ok: true });
 });
 
 app.use("/live/:token", async (req, res) => {
