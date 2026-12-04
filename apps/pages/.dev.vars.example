@@ -75,6 +75,18 @@ STRIPE_WEBHOOK_SECRET=
 GOOGLE_OAUTH_CLIENT_ID=
 GOOGLE_OAUTH_CLIENT_SECRET=
 
+# Optional system-level Google Drive cold archive (Option 1: Hot R2 + Cold Drive 5TB).
+# Snapshots stay on R2 for fast timeline & GPU face scans; videos older than
+# PLATFORM_ARCHIVE_AGE_HOURS (default 12h) are moved to this Drive folder
+# sharded by <YYYY-MM>/<accountId> and removed from R2.
+PLATFORM_GDRIVE_REFRESH_TOKEN=
+PLATFORM_GDRIVE_FOLDER_ID=
+# Optional override if the platform Drive uses a different OAuth client:
+# PLATFORM_GDRIVE_CLIENT_ID=
+# PLATFORM_GDRIVE_CLIENT_SECRET=
+# PLATFORM_ARCHIVE_AGE_HOURS=12
+# PLATFORM_ARCHIVE_BATCH=20
+
 # SchoolsAI powers the public customer-support bot and is the preferred
 # dashboard operator. Keep the real key in Cloudflare secrets/.dev.vars only.
 SCHOOLSAI_API_KEY=

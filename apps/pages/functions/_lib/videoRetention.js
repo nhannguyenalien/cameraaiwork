@@ -5,7 +5,7 @@ export async function cleanupExpiredVideos(env, batchSize = 250) {
   const db = getDb(env, "_lib.videoRetention");
   const limit = Math.min(Math.max(Number(batchSize) || 250, 1), 1000);
   const result = await db.execute({
-    sql: `SELECT e.id, e.account_id, e.video_key, e.storage_backend
+    sql: `SELECT e.id, e.account_id, e.video_key, COALESCE(e.video_storage_backend, e.storage_backend, 'r2') AS storage_backend
       FROM events e
       JOIN accounts a ON a.id = e.account_id
       WHERE e.video_key IS NOT NULL

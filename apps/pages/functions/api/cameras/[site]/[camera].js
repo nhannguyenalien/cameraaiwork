@@ -2,7 +2,7 @@ import { getCamera, getSite } from "../../../_lib/sites.js";
 import { getDb } from "../../../_lib/db.js";
 import { json, errorJson, withErrorHandling } from "../../../_lib/http.js";
 import { validateResourceName } from "../../../_lib/resourceNames.js";
-import { deleteObjects } from "../../../_lib/objectStorage.js";
+import { deleteObjects, eventVideoBackend } from "../../../_lib/objectStorage.js";
 import { accountUsage, normalizeClipDuration } from "../../../_lib/plans.js";
 
 export const onRequestGet = withErrorHandling(async ({ params, env, data }) => {
@@ -52,11 +52,20 @@ export const onRequestDelete = withErrorHandling(async ({ params, env, data }) =
   }
   const db = getDb(env, "api.cameras.[site].[camera]");
   const events = await db.execute({
-    sql: "SELECT image_key, video_key, storage_backend FROM events WHERE account_id = ? AND site_id = ? AND camera = ?",
+    sql: "SELECT image_key, video_key, storage_backend, video_storage_backend FROM events WHERE account_id = ? AND site_id = ? AND camera = ?",
     args: [data.accountId, params.site, camera.stream],
   });
-  for (const backend of new Set(events.rows.map(row => row.storage_backend || "r2"))) {
-    const keys = events.rows.filter((row) => (row.storage_backend || "r2") === backend).flatMap((row) => [row.image_key, row.video_key]).filter(Boolean);
+  const byBackend = new Map();
+  const push = (backend, key) => {
+    if (!key) return;
+    if (!byBackend.has(backend)) byBackend.set(backend, []);
+    byBackend.get(backend).push(key);
+  };
+  for (const row of events.rows) {
+    push(row.storage_backend || "r2", row.image_key);
+    push(eventVideoBackend(row), row.video_key);
+  }
+  for (const [backend, keys] of byBackend) {
     await deleteObjects(env, data.accountId, backend, keys);
   }
   await db.batch([

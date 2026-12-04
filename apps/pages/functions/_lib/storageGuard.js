@@ -4,6 +4,7 @@ import { getGoogleDriveRemaining } from "./objectStorage.js";
 import { evictOldestVideos } from "./storageQuota.js";
 import { storageConnections, storageProvider } from "./storagePolicy.js";
 import { cleanupExpiredSummaries, cleanupExpiredVideos } from "./videoRetention.js";
+import { archiveHotVideosToPlatformDrive } from "./platformArchive.js";
 
 const MiB = 1024 * 1024;
 // Keep a Drive from ever reaching 0 bytes free (that is what made every clip
@@ -60,6 +61,12 @@ export async function runStorageMaintenance(env, { budgetMs = 4 * 60_000, batch 
   });
   summary.summariesExpired = summaries.deleted;
   summary.expiryErrors += summaries.errors.length;
+  summary.platformArchive = await archiveHotVideosToPlatformDrive(env, {
+    budgetMs: Math.max(15_000, budgetMs - (Date.now() - started)),
+  }).catch((error) => {
+    console.error("[storage-maintenance] platform archive failed:", error.message || error);
+    return { enabled: true, archived: 0, summariesArchived: 0, bytesMoved: 0, errors: 1 };
+  });
   const accounts = await getDb(env, "_lib.storageGuard").execute({
     sql: "SELECT DISTINCT account_id FROM account_integrations WHERE provider = 'storage'", args: [],
   });

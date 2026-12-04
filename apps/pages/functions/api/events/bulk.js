@@ -1,6 +1,6 @@
 import { getDb } from "../../_lib/db.js";
 import { errorJson, json, withErrorHandling } from "../../_lib/http.js";
-import { deleteObjects } from "../../_lib/objectStorage.js";
+import { deleteObjects, eventVideoBackend } from "../../_lib/objectStorage.js";
 
 export const onRequestDelete = withErrorHandling(async ({ request, env, data }) => {
   const body = await request.json().catch(() => null);
@@ -10,11 +10,20 @@ export const onRequestDelete = withErrorHandling(async ({ request, env, data }) 
   const placeholders = ids.map(() => "?").join(",");
   const db = getDb(env, "api.events.bulk");
   const found = await db.execute({
-    sql: `SELECT id, image_key, video_key, storage_backend FROM events WHERE account_id = ? AND id IN (${placeholders})`,
+    sql: `SELECT id, image_key, video_key, storage_backend, video_storage_backend FROM events WHERE account_id = ? AND id IN (${placeholders})`,
     args: [data.accountId, ...ids],
   });
-  for (const backend of new Set(found.rows.map(row => row.storage_backend || "r2"))) {
-    const keys = found.rows.filter((row) => (row.storage_backend || "r2") === backend).flatMap((row) => [row.image_key, row.video_key]).filter(Boolean);
+  const byBackend = new Map();
+  const push = (backend, key) => {
+    if (!key) return;
+    if (!byBackend.has(backend)) byBackend.set(backend, []);
+    byBackend.get(backend).push(key);
+  };
+  for (const row of found.rows) {
+    push(row.storage_backend || "r2", row.image_key);
+    push(eventVideoBackend(row), row.video_key);
+  }
+  for (const [backend, keys] of byBackend) {
     await deleteObjects(env, data.accountId, backend, keys);
   }
   if (found.rows.length) {

@@ -1,6 +1,6 @@
 import { getDb } from "../../../_lib/db.js";
 import { errorJson, json, withErrorHandling } from "../../../_lib/http.js";
-import { deleteObjects } from "../../../_lib/objectStorage.js";
+import { deleteObjects, eventVideoBackend } from "../../../_lib/objectStorage.js";
 
 async function findEvent(env, accountId, id) {
   const result = await getDb(env, "api.events.[id].index").execute({
@@ -44,7 +44,14 @@ export const onRequestPatch = withErrorHandling(async ({ request, params, env, d
 export const onRequestDelete = withErrorHandling(async ({ params, env, data }) => {
   const event = await findEvent(env, data.accountId, params.id);
   if (!event) return errorJson("Event not found", 404);
-  await deleteObjects(env, data.accountId, event.storage_backend || "r2", [event.image_key, event.video_key].filter(Boolean));
+  const imageBackend = event.storage_backend || "r2";
+  const videoBackend = eventVideoBackend(event);
+  if (imageBackend === videoBackend) {
+    await deleteObjects(env, data.accountId, imageBackend, [event.image_key, event.video_key].filter(Boolean));
+  } else {
+    if (event.image_key) await deleteObjects(env, data.accountId, imageBackend, [event.image_key]);
+    if (event.video_key) await deleteObjects(env, data.accountId, videoBackend, [event.video_key]);
+  }
   await getDb(env, "api.events.[id].index").execute({ sql: "DELETE FROM events WHERE id = ? AND account_id = ?", args: [params.id, data.accountId] });
   return json({ ok: true });
 });

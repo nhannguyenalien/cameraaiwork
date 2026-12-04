@@ -3,6 +3,7 @@ import { cleanupOrphanTunnels, managedInfrastructure } from "../../_lib/cloudfla
 import { json, errorJson, withErrorHandling } from "../../_lib/http.js";
 import { triggerGpuScan } from "../../_lib/gpuWorker.js";
 import { cleanupExpiredVideos } from "../../_lib/videoRetention.js";
+import { archiveHotVideosToPlatformDrive } from "../../_lib/platformArchive.js";
 
 function positiveInt(value, fallback) {
   const parsed = Number(value);
@@ -39,6 +40,10 @@ export const onRequestPost = withErrorHandling(async ({ request, env }) => {
     console.error("Video retention cleanup failed:", error.message || error);
     return { scanned: 0, deleted: 0, errors: [{ accountId: null, backend: null, count: 0 }] };
   });
+  const platformArchive = await archiveHotVideosToPlatformDrive(env, { budgetMs: 25_000 }).catch((error) => {
+    console.error("Platform archive failed:", error.message || error);
+    return { enabled: true, archived: 0, summariesArchived: 0, bytesMoved: 0, errors: 1 };
+  });
 
   return json({
     ok: warnings.length === 0,
@@ -50,5 +55,6 @@ export const onRequestPost = withErrorHandling(async ({ request, env }) => {
     warnings,
     gpuBackfillQueued,
     videoRetention,
+    platformArchive,
   }, { status: warnings.length ? 503 : 200 });
 });

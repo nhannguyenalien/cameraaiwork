@@ -1,7 +1,7 @@
 import { getIntegration } from "./integrations.js";
 import { storageConnections, storageProvider } from "./storagePolicy.js";
 import { getDb } from "./db.js";
-import { getGoogleDriveUsage, headObject, resolveStorageChain } from "./objectStorage.js";
+import { eventVideoBackend, getGoogleDriveUsage, headObject, resolveStorageChain } from "./objectStorage.js";
 import { accountUsage } from "./plans.js";
 import { chainCapacity, estimateRetention } from "./storageRetention.js";
 import { R2_FREE_QUOTA_BYTES } from "./storageQuota.js";
@@ -51,7 +51,8 @@ function emptyBucket(siteId, siteName, camera, cameraName) {
 export async function storageUsage(env, accountId) {
   const result = await getDb(env, "_lib.storageUsage").execute({
     sql: `SELECT events.id, events.site_id, events.camera, events.image_key, events.video_key,
-                 events.video_status, events.storage_backend, sites.name AS site_name, cameras.name AS camera_name
+                 events.video_status, events.storage_backend, events.video_storage_backend,
+                 sites.name AS site_name, cameras.name AS camera_name
           FROM events
           LEFT JOIN sites ON sites.id = events.site_id AND sites.account_id = events.account_id
           LEFT JOIN cameras ON cameras.site_id = events.site_id
@@ -63,7 +64,11 @@ export async function storageUsage(env, accountId) {
   });
 
   const connections = storageConnections(await getIntegration(env, accountId, "storage"));
-  const BACKENDS = [...new Set(["r2", ...connections.map(item => item.id), ...result.rows.map(row => row.storage_backend || "r2")])];
+  const BACKENDS = [...new Set([
+    "r2",
+    ...connections.map(item => item.id),
+    ...result.rows.flatMap(row => [row.storage_backend || "r2", eventVideoBackend(row)]),
+  ])];
   const objects = new Map();
   const unmeasured = new Set();
   const backendUsage = new Map(BACKENDS.map((backend) => [backend, emptyBackend(backend)]));
@@ -80,9 +85,12 @@ export async function storageUsage(env, accountId) {
   }
 
   for (const backend of BACKENDS.filter(id => id !== "r2")) {
-    const allKeys = [...new Set(result.rows
-      .filter((row) => row.storage_backend === backend)
-      .flatMap((row) => [row.image_key, row.video_key]).filter(Boolean).map(String))];
+    const allKeys = [...new Set(result.rows.flatMap((row) => {
+      const matched = [];
+      if ((row.storage_backend || "r2") === backend && row.image_key) matched.push(String(row.image_key));
+      if (eventVideoBackend(row) === backend && row.video_key) matched.push(String(row.video_key));
+      return matched;
+    }))];
     const keys = allKeys.slice(0, MAX_HEAD_KEYS);
     if (allKeys.length > keys.length) {
       truncated = true;
@@ -121,9 +129,9 @@ export async function storageUsage(env, accountId) {
   };
 
   for (const row of result.rows) {
-    const backend = BACKENDS.includes(row.storage_backend) ? row.storage_backend : "r2";
-    const usage = backendUsage.get(backend);
-    usage.eventCount += 1;
+    const imageBackend = BACKENDS.includes(row.storage_backend) ? row.storage_backend : "r2";
+    const videoBackend = BACKENDS.includes(eventVideoBackend(row)) ? eventVideoBackend(row) : imageBackend;
+    backendUsage.get(imageBackend).eventCount += 1;
     const groupKey = `${row.site_id || ""}\u0000${row.camera || ""}`;
     if (!groups.has(groupKey)) groups.set(groupKey, emptyBucket(row.site_id, row.site_name, row.camera, row.camera_name));
     const group = groups.get(groupKey);
@@ -131,8 +139,9 @@ export async function storageUsage(env, accountId) {
     if (row.video_status === "recording") summary.recordingCount += 1;
     if (row.video_status === "error") summary.videoErrorCount += 1;
 
-    for (const [kind, key] of [["image", row.image_key], ["video", row.video_key]]) {
+    for (const [kind, key, backend] of [["image", row.image_key, imageBackend], ["video", row.video_key, videoBackend]]) {
       if (!key) continue;
+      const usage = backendUsage.get(backend);
       usage.referencedObjects += 1;
       const objectKey = `${backend}:${String(key)}`;
       linkedKeys.add(objectKey);

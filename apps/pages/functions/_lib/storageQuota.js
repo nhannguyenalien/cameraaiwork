@@ -47,19 +47,37 @@ export async function ensureR2Capacity(env, accountId, incomingBytes) {
     if (usage + need <= R2_FREE_QUOTA_BYTES) return;
 
     const oldest = await db.execute({
-      sql: `SELECT id, image_key, video_key FROM events
+      sql: `SELECT id, image_key, video_key, video_storage_backend FROM events
             WHERE account_id = ? AND storage_backend = 'r2'
               AND (image_key IS NOT NULL OR video_key IS NOT NULL)
               AND video_status != 'recording'
-            ORDER BY timestamp ASC, id ASC
+            ORDER BY (CASE WHEN video_storage_backend IS NULL AND video_key IS NOT NULL THEN 0 ELSE 1 END) ASC,
+                     timestamp ASC, id ASC
             LIMIT ?`,
       args: [accountId, EVICTION_BATCH],
     });
     if (!oldest.rows.length) return; // nothing left to reclaim; let the write proceed anyway
 
     const ids = oldest.rows.map((row) => Number(row.id));
-    const keys = oldest.rows.flatMap((row) => [row.image_key, row.video_key]).filter(Boolean).map(String);
-    if (keys.length) await deleteObjects(env, accountId, "r2", keys);
+    const r2Keys = [];
+    const archivedKeys = new Map();
+    for (const row of oldest.rows) {
+      if (row.image_key) r2Keys.push(String(row.image_key));
+      if (row.video_key) {
+        const videoBackend = row.video_storage_backend || "r2";
+        if (videoBackend === "r2") r2Keys.push(String(row.video_key));
+        else {
+          if (!archivedKeys.has(videoBackend)) archivedKeys.set(videoBackend, []);
+          archivedKeys.get(videoBackend).push(String(row.video_key));
+        }
+      }
+    }
+    if (r2Keys.length) await deleteObjects(env, accountId, "r2", r2Keys);
+    for (const [backend, keys] of archivedKeys) {
+      await deleteObjects(env, accountId, backend, keys).catch((error) => {
+        console.error(`[storage-quota] cleanup ${backend} failed:`, error.message || error);
+      });
+    }
     await db.execute({
       sql: `DELETE FROM events WHERE account_id = ? AND id IN (${ids.map(() => "?").join(",")})`,
       args: [accountId, ...ids],

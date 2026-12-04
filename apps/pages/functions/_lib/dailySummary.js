@@ -270,7 +270,8 @@ export function yesterday(now = new Date()) {
 
 async function dayEvents(db, accountId, day, camera = "") {
   const result = await db.execute({
-    sql: `SELECT e.id, e.camera, COALESCE(NULLIF(c.name, ''), e.camera) AS camera_name, e.timestamp, e.person_id, e.threat_level, e.scene_json, e.video_key, e.storage_backend,
+    sql: `SELECT e.id, e.camera, COALESCE(NULLIF(c.name, ''), e.camera) AS camera_name, e.timestamp, e.person_id, e.threat_level, e.scene_json, e.video_key,
+                 COALESCE(e.video_storage_backend, e.storage_backend, 'r2') AS storage_backend,
                  (SELECT COUNT(*) FROM event_people p WHERE p.event_id = e.id) AS people_count
           FROM events e LEFT JOIN cameras c ON c.id = e.camera AND c.account_id = e.account_id
           WHERE e.account_id = ? AND e.video_key IS NOT NULL AND e.video_status = 'ready'

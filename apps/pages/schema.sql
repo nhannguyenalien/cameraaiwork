@@ -164,8 +164,11 @@ ALTER TABLE events ADD COLUMN IF NOT EXISTS face_scan_started_at TIMESTAMPTZ;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS face_scanned_at TIMESTAMPTZ;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS face_scan_error TEXT;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS storage_backend TEXT NOT NULL DEFAULT 'r2';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS video_storage_backend TEXT;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS acknowledged INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE events ADD COLUMN IF NOT EXISTS note TEXT;
+CREATE INDEX IF NOT EXISTS idx_events_r2_archive ON events (timestamp)
+    WHERE video_key IS NOT NULL AND video_status = 'ready' AND video_storage_backend IS NULL AND storage_backend = 'r2';
 
 -- A motion snapshot can contain several faces. Keep this many-to-many link
 -- while events.person_id remains the backwards-compatible primary face.

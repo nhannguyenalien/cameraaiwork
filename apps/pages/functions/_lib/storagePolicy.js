@@ -7,6 +7,7 @@ export function storageConnections(saved = {}) {
 
 export function storageProvider(id) {
   if (id === "r2") return "r2";
+  if (id === "platform_gdrive") return "platform_gdrive";
   if (id === "gdrive" || /^gdrive-[a-z0-9-]+$/.test(id)) return "gdrive";
   if (id === "s3" || /^s3-[a-z0-9-]+$/.test(id)) return "s3";
   throw new Error("Kết nối lưu trữ không hợp lệ");

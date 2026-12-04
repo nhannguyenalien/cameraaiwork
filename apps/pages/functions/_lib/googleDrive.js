@@ -1,5 +1,13 @@
 const API = "https://www.googleapis.com/drive/v3";
 const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
+const DIRECT_PREFIX = "gdrive:";
+
+export function directDriveFileId(key) {
+  const value = String(key || "");
+  if (!value.startsWith(DIRECT_PREFIX)) return null;
+  const id = value.slice(DIRECT_PREFIX.length);
+  return /^[A-Za-z0-9_-]+$/.test(id) ? id : null;
+}
 
 function required(value, name) {
   const clean = String(value || "").trim();
@@ -83,13 +91,21 @@ export async function putGoogleDrive(config, key, body, contentType, signal) {
 }
 
 export async function headGoogleDrive(config, key) {
+  const fileId = directDriveFileId(key);
+  if (fileId) {
+    const response = await fetch(`${API}/files/${encodeURIComponent(fileId)}?fields=id,name,mimeType,size&supportsAllDrives=true`, {
+      headers: headers(config),
+    });
+    if (response.status === 404) return null;
+    return (await ensureOk(response, "Đọc metadata file trên")).json();
+  }
   return findFile(config, key);
 }
 
 export async function getGoogleDrive(config, key, range) {
-  const file = await findFile(config, key);
-  if (!file) return null;
-  const response = await fetch(`${API}/files/${encodeURIComponent(file.id)}?alt=media&supportsAllDrives=true`, {
+  const fileId = directDriveFileId(key) || (await findFile(config, key))?.id;
+  if (!fileId) return null;
+  const response = await fetch(`${API}/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {
     headers: headers(config, range ? { range } : {}),
   });
   if (response.status === 404) return null;
@@ -97,12 +113,73 @@ export async function getGoogleDrive(config, key, range) {
 }
 
 export async function deleteGoogleDrive(config, key) {
-  const file = await findFile(config, key);
-  if (!file) return;
-  await ensureOk(await fetch(`${API}/files/${encodeURIComponent(file.id)}?supportsAllDrives=true`, {
+  const directId = directDriveFileId(key);
+  const fileId = directId || (await findFile(config, key))?.id;
+  if (!fileId) return;
+  const response = await fetch(`${API}/files/${encodeURIComponent(fileId)}?supportsAllDrives=true`, {
     method: "DELETE",
     headers: headers(config),
-  }), "Xóa file trên");
+  });
+  if (response.status === 404) return;
+  await ensureOk(response, "Xóa file trên");
+}
+
+// Direct resumable upload into a target folder without a pre-search query.
+// Returns `{ id, key: "gdrive:<id>", size }` so callers can read/delete by ID
+// in a single API call with zero Drive search queries.
+export async function putGoogleDriveDirect(config, { key, name, parentId, body, contentType, signal }) {
+  const targetParent = parentId || config.folderId;
+  const metadata = {
+    name: name || fileName(key),
+    parents: [targetParent],
+    ...(key ? { appProperties: { cameraaiObjectKey: String(key) } } : {}),
+  };
+  const init = await ensureOk(await fetch(`${UPLOAD_API}/files?uploadType=resumable&fields=id,size&supportsAllDrives=true`, {
+    method: "POST",
+    headers: headers(config, {
+      "content-type": "application/json; charset=UTF-8",
+      "x-upload-content-type": contentType || "application/octet-stream",
+    }),
+    body: JSON.stringify(metadata),
+    signal,
+  }), "Khởi tạo upload lên");
+  const location = init.headers.get("location");
+  if (!location) throw new Error("Google Drive không trả về URL upload");
+  const uploaded = await ensureOk(await fetch(location, {
+    method: "PUT",
+    headers: { "content-type": contentType || "application/octet-stream" },
+    body,
+    signal,
+  }), "Upload lên");
+  const data = await uploaded.json().catch(() => ({}));
+  if (!data?.id) throw new Error("Google Drive không trả về file ID sau khi upload");
+  return {
+    id: data.id,
+    key: `${DIRECT_PREFIX}${data.id}`,
+    size: Number(data.size) || body?.byteLength || 0,
+  };
+}
+
+// Find or create a subfolder under `parentId` for sharding (e.g. YYYY-MM / accountId).
+export async function ensureGoogleDriveFolder(config, parentId, name, signal) {
+  const safeName = String(name || "").trim().slice(0, 120);
+  if (!safeName) return parentId;
+  const q = `'${escapeQuery(parentId)}' in parents and trashed = false and mimeType = 'application/vnd.google-apps.folder' and name = '${escapeQuery(safeName)}'`;
+  const url = `${API}/files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1&supportsAllDrives=true&includeItemsFromAllDrives=true`;
+  const found = await (await ensureOk(await fetch(url, { headers: headers(config), signal }), "Tìm thư mục trên")).json();
+  if (found.files?.[0]?.id) return found.files[0].id;
+  const created = await (await ensureOk(await fetch(`${API}/files?fields=id&supportsAllDrives=true`, {
+    method: "POST",
+    headers: headers(config, { "content-type": "application/json; charset=UTF-8" }),
+    body: JSON.stringify({
+      name: safeName,
+      mimeType: "application/vnd.google-apps.folder",
+      parents: [parentId],
+    }),
+    signal,
+  }), "Tạo thư mục trên")).json();
+  if (!created?.id) throw new Error("Google Drive không trả về ID thư mục vừa tạo");
+  return created.id;
 }
 
 export async function testGoogleDrive(config) {

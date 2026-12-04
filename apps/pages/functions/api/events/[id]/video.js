@@ -1,7 +1,7 @@
 import { getDb } from "../../../_lib/db.js";
 import { errorJson, withErrorHandling } from "../../../_lib/http.js";
 import { parseByteRange } from "../../../_lib/events.js";
-import { getObject, headObject } from "../../../_lib/objectStorage.js";
+import { eventVideoBackend, getObject, headObject } from "../../../_lib/objectStorage.js";
 
 // Streams the motion clip straight out of R2. Not a public R2/r2.dev URL —
 // event footage is per-account data, so this goes through the same bearer
@@ -10,14 +10,14 @@ import { getObject, headObject } from "../../../_lib/objectStorage.js";
 export const onRequestGet = withErrorHandling(async ({ request, params, env, data }) => {
   const db = getDb(env, "api.events.[id].video");
   const result = await db.execute({
-    sql: "SELECT video_key, storage_backend FROM events WHERE id = ? AND account_id = ?",
+    sql: "SELECT video_key, storage_backend, video_storage_backend FROM events WHERE id = ? AND account_id = ?",
     args: [params.id, data.accountId],
   });
 
   const event = result.rows[0];
   if (!event || !event.video_key) return errorJson("Video not found", 404); // also true if it belongs to another account
 
-  const backend = event.storage_backend || "r2";
+  const backend = eventVideoBackend(event);
   const head = await headObject(env, data.accountId, backend, event.video_key);
   if (!head) return errorJson("Video not found", 404);
   const range = parseByteRange(request.headers.get("Range"), head.size);
