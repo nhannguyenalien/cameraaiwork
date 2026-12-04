@@ -30,6 +30,13 @@ function positiveInt(value, fallback, max = 100) {
   return Number.isSafeInteger(n) && n > 0 ? Math.min(n, max) : fallback;
 }
 
+// Works with both native Cloudflare R2ObjectBody (.arrayBuffer()) and Node's
+// server/r2.js shim ({ body: ReadableStream, size, httpMetadata }).
+async function readObjectBytes(object) {
+  if (typeof object.arrayBuffer === "function") return new Uint8Array(await object.arrayBuffer());
+  return new Uint8Array(await new Response(object.body).arrayBuffer());
+}
+
 // Moves aged R2 video clips (and daily summary videos) into the shared platform
 // Google Drive (5TB cold tier), keeping Cloudflare R2 under its 10 GB free cap.
 // Sequence per clip is crash-safe:
@@ -74,7 +81,7 @@ export async function archiveHotVideosToPlatformDrive(env, options = {}) {
         stats.missing += 1;
         continue;
       }
-      const bytes = new Uint8Array(await object.arrayBuffer());
+      const bytes = await readObjectBytes(object);
       const contentType = object.httpMetadata?.contentType || "video/mp4";
       const signal = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
       const parentId = await ensurePlatformFolder(config, row.account_id, row.timestamp, signal);
@@ -139,7 +146,7 @@ export async function archiveHotVideosToPlatformDrive(env, options = {}) {
           stats.missing += 1;
           continue;
         }
-        const bytes = new Uint8Array(await object.arrayBuffer());
+        const bytes = await readObjectBytes(object);
         const contentType = object.httpMetadata?.contentType || "video/mp4";
         const signal = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
         const parentId = await ensurePlatformFolder(config, row.account_id, row.finished_at || row.day, signal);

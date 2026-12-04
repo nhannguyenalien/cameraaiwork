@@ -17,11 +17,11 @@ function memoryR2(initial = {}) {
     async get(key) {
       const bytes = store.get(key);
       if (!bytes) return null;
+      // Match Node server/r2.js shape: `{ body, size, httpMetadata }` without `.arrayBuffer()`.
       return {
         body: bytes,
         size: bytes.byteLength,
         httpMetadata: { contentType: key.endsWith(".jpg") ? "image/jpeg" : "video/mp4" },
-        async arrayBuffer() { return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); },
       };
     },
     async head(key) {
