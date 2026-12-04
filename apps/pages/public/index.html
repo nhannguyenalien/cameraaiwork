@@ -343,6 +343,28 @@
   .event-unread-dot { width:8px; height:8px; border-radius:50%; background:#206bc4; display:inline-block; flex-shrink:0; }
   .events-bulk-bar { background:rgba(32,107,196,.08); border:1px solid rgba(32,107,196,.28); border-radius:.65rem; padding:.5rem .8rem; }
   .event-speed-btn.active { background:var(--tblr-primary, #206bc4); color:#fff; border-color:var(--tblr-primary, #206bc4); }
+
+  /* Events vs Daily Summary sub-navigation + Cinema Daily Summary Studio */
+  .events-subnav { display:inline-flex; gap:.35rem; padding:.25rem; border-radius:.75rem; background:var(--tblr-bg-surface-secondary, #f1f5f9); border:1px solid var(--tblr-border-color, #e2e8f0); }
+  .events-subnav-btn { border:0; background:transparent; color:var(--tblr-secondary, #475569); padding:.42rem .95rem; border-radius:.55rem; font-size:.86rem; font-weight:600; display:inline-flex; align-items:center; gap:.45rem; cursor:pointer; transition:all .15s ease; }
+  .events-subnav-btn:hover { color:var(--tblr-body-color, #0f172a); }
+  .events-subnav-btn.active { background:var(--tblr-bg-surface, #fff); color:var(--tblr-primary, #206bc4); box-shadow:0 2px 6px rgba(15,23,42,.08); }
+  .summary-studio { border-radius:1rem; overflow:hidden; border:1px solid rgba(148,163,184,.25); background:linear-gradient(135deg, #0b1220 0%, #111c33 55%, #0f172a 100%); color:#f8fafc; }
+  .summary-studio-head { padding:1rem 1.25rem; border-bottom:1px solid rgba(255,255,255,.09); display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem; }
+  .summary-day-strip { display:flex; gap:.45rem; overflow-x:auto; padding:.75rem 1.25rem; border-bottom:1px solid rgba(255,255,255,.08); scrollbar-width:thin; }
+  .summary-day-pill { flex-shrink:0; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); color:#cbd5e1; border-radius:999px; padding:.32rem .85rem; font-size:.8rem; font-weight:600; cursor:pointer; transition:all .15s ease; display:inline-flex; align-items:center; gap:.4rem; }
+  .summary-day-pill:hover { background:rgba(255,255,255,.12); color:#fff; }
+  .summary-day-pill.active { background:#2563eb; border-color:#3b82f6; color:#fff; box-shadow:0 4px 14px rgba(37,99,235,.4); }
+  .summary-stage { display:grid; grid-template-columns:minmax(0, 1.55fr) minmax(0, 1fr); gap:1rem; padding:1.25rem; border-bottom:1px solid rgba(255,255,255,.08); }
+  @media (max-width: 991.98px) { .summary-stage { grid-template-columns:1fr; } }
+  .summary-stage-video { background:#020617; border-radius:.75rem; overflow:hidden; aspect-ratio:16/9; display:grid; place-items:center; border:1px solid rgba(255,255,255,.1); position:relative; }
+  .summary-stage-video video { width:100%; height:100%; object-fit:contain; background:#000; }
+  .summary-script-box { background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1); border-radius:.75rem; padding:1rem; display:flex; flex-direction:column; gap:.6rem; max-height:360px; overflow-y:auto; }
+  .summary-reel-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:.75rem; padding:1rem 1.25rem 1.25rem; }
+  .summary-reel-card { border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04); border-radius:.75rem; padding:.8rem .9rem; cursor:pointer; transition:all .15s ease; display:flex; flex-direction:column; gap:.45rem; }
+  .summary-reel-card:hover { background:rgba(255,255,255,.1); border-color:rgba(96,165,250,.55); transform:translateY(-1px); }
+  .summary-reel-card.active { background:rgba(37,99,235,.22); border-color:#60a5fa; box-shadow:0 0 0 1px rgba(96,165,250,.4); }
+  .summary-reel-card.is-system { background:linear-gradient(135deg, rgba(37,99,235,.22), rgba(14,165,233,.14)); border-color:rgba(96,165,250,.45); }
   #tab-agent > .card { height:calc(100dvh - 40px); min-height:480px; overflow:hidden; border-radius:.85rem; }
   #tab-agent > .card > .card-header, #agent-form { flex-shrink:0; }
   #tab-agent .agent-config { flex:0 0 auto; max-height:42%; overflow:auto; }
@@ -734,28 +756,72 @@
               </div>
             </div>
 
-            <!-- Events: daily summaries + filterable event log -->
+            <!-- Events: clean sub-tabs separating Event Playback Feed vs Daily Summary Cinema -->
             <div class="tab-pane" id="tab-events">
-              <div class="card mb-3" id="summary-card">
-                <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-                  <button class="btn btn-link link-body p-0 text-decoration-none d-inline-flex align-items-center gap-2 fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#summary-collapse" aria-expanded="true">
-                    <i class="ti ti-movie text-primary"></i>
-                    <span>Video tóm tắt ngày</span>
-                    <span id="summary-count-badge" class="badge bg-blue-lt d-none">0</span>
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div class="events-subnav" role="tablist" aria-label="Chế độ xem sự kiện">
+                  <button type="button" class="events-subnav-btn active" id="events-subtab-feed" onclick="switchEventsSubtab('feed')">
+                    <i class="ti ti-layout-grid"></i>
+                    <span>Sự kiện &amp; Clip</span>
                   </button>
-                  <div class="d-flex flex-wrap gap-2 align-items-center">
-                    <select id="summary-camera" class="form-select form-select-sm" style="max-width:190px"><option value="">Cả hệ thống</option></select>
-                    <button id="summary-generate" class="btn btn-sm btn-outline-primary" type="button"><i class="ti ti-sparkles me-1"></i>Tạo cho hôm qua</button>
-                  </div>
-                </div>
-                <div id="summary-collapse" class="collapse show">
-                  <div class="card-body">
-                    <video id="summary-player" class="w-100 rounded mb-3 d-none" controls playsinline style="max-height:420px;background:#000"></video>
-                    <div id="summary-empty" class="text-secondary small">Chưa có video tóm tắt. Hệ thống tự tạo mỗi đêm cho ngày hôm trước.</div>
-                    <div id="summary-list" class="list-group list-group-flush"></div>
-                  </div>
+                  <button type="button" class="events-subnav-btn" id="events-subtab-summary" onclick="switchEventsSubtab('summary')">
+                    <i class="ti ti-movie"></i>
+                    <span>Tóm tắt ngày (AI Reel)</span>
+                    <span id="summary-count-badge" class="badge bg-blue text-white d-none">0</span>
+                  </button>
                 </div>
               </div>
+
+              <!-- Subtab 2: Cinematic Daily Summary Studio (hidden by default so Events feed stays ultra-clean) -->
+              <div id="events-pane-summary" class="d-none">
+                <div class="summary-studio mb-3" id="summary-card">
+                  <div class="summary-studio-head">
+                    <div>
+                      <div class="d-flex align-items-center gap-2">
+                        <span class="badge bg-blue text-white"><i class="ti ti-sparkles me-1"></i>AI Daily Reel</span>
+                        <h3 class="mb-0 fs-3 text-white">Tóm tắt từng ngày</h3>
+                      </div>
+                      <div class="text-white-50 small mt-1">Chọn ngày và camera để xem video tổng hợp nổi bật kèm thuyết minh tự động.</div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                      <select id="summary-camera" class="form-select form-select-sm bg-dark text-white border-secondary" style="max-width:210px"><option value="">Cả hệ thống</option></select>
+                      <button id="summary-generate" class="btn btn-sm btn-primary" type="button"><i class="ti ti-sparkles me-1"></i>Tạo cho hôm qua</button>
+                    </div>
+                  </div>
+
+                  <div id="summary-day-strip" class="summary-day-strip d-none"></div>
+
+                  <div id="summary-stage" class="summary-stage d-none">
+                    <div class="summary-stage-video">
+                      <video id="summary-player" class="d-none" controls playsinline></video>
+                      <div id="summary-player-placeholder" class="text-center text-white-50 p-4">
+                        <i class="ti ti-movie fs-1 d-block mb-2 opacity-75"></i>
+                        <div class="small">Chọn một thẻ tóm tắt bên dưới để phát video</div>
+                      </div>
+                    </div>
+                    <div class="summary-script-box">
+                      <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                          <div id="summary-active-title" class="fw-bold text-white">Chưa chọn video</div>
+                          <div id="summary-active-meta" class="text-white-50 small"></div>
+                        </div>
+                        <a id="summary-download-btn" class="btn btn-sm btn-outline-light d-none" download><i class="ti ti-download me-1"></i>Tải MP4</a>
+                      </div>
+                      <div id="summary-active-narration" class="small text-light opacity-75" style="white-space:pre-line;line-height:1.55"></div>
+                    </div>
+                  </div>
+
+                  <div id="summary-empty" class="text-white-50 text-center py-5 px-3">
+                    <i class="ti ti-movie-off fs-1 d-block mb-2 opacity-50"></i>
+                    <div>Chưa có video tóm tắt. Hệ thống tự tạo mỗi đêm cho ngày hôm trước hoặc bấm <strong>Tạo cho hôm qua</strong>.</div>
+                  </div>
+
+                  <div id="summary-list" class="summary-reel-grid d-none"></div>
+                </div>
+              </div>
+
+              <!-- Subtab 1: Clean Event Playback Feed -->
+              <div id="events-pane-feed">
 
               <div class="app-toolbar mb-3">
                 <div class="row g-2 align-items-end">
@@ -879,6 +945,7 @@
                     <button id="events-next" class="btn btn-outline-secondary btn-sm" type="button">Sau<i class="ti ti-chevron-right ms-1"></i></button>
                   </div>
                 </div>
+              </div>
               </div>
             </div>
 
@@ -2524,52 +2591,136 @@
     loadEvents().catch((error) => showToast(error.message, 'danger'));
   });
 
-  // Daily summary videos: private, so fetch as a blob with the bearer key.
+  // Daily summary videos: Cinema Studio grouped by Day pills + Camera Reel cards.
   let summaryTimer = null;
+  let summariesData = [];
+  let selectedSummaryDay = '';
+  let activeSummaryId = null;
+
+  function switchEventsSubtab(mode = 'feed') {
+    const isSummary = mode === 'summary';
+    document.getElementById('events-subtab-feed')?.classList.toggle('active', !isSummary);
+    document.getElementById('events-subtab-summary')?.classList.toggle('active', isSummary);
+    document.getElementById('events-pane-feed')?.classList.toggle('d-none', isSummary);
+    document.getElementById('events-pane-summary')?.classList.toggle('d-none', !isSummary);
+    if (isSummary) loadSummaries().catch(() => {});
+  }
+
+  function renderSummariesStudio() {
+    const strip = document.getElementById('summary-day-strip');
+    const stage = document.getElementById('summary-stage');
+    const list = document.getElementById('summary-list');
+    const empty = document.getElementById('summary-empty');
+    if (!strip || !list || !empty) return;
+
+    const readyCount = summariesData.filter((s) => s.status === 'ready').length;
+    const badge = document.getElementById('summary-count-badge');
+    if (badge) { badge.textContent = String(readyCount || summariesData.length); badge.classList.toggle('d-none', summariesData.length === 0); }
+
+    empty.classList.toggle('d-none', summariesData.length > 0);
+    strip.classList.toggle('d-none', summariesData.length === 0);
+    stage?.classList.toggle('d-none', summariesData.length === 0);
+    list.classList.toggle('d-none', summariesData.length === 0);
+    if (!summariesData.length) return;
+
+    const days = [...new Set(summariesData.map((r) => r.day))].sort((a, b) => String(b).localeCompare(String(a)));
+    if (!selectedSummaryDay || !days.includes(selectedSummaryDay)) selectedSummaryDay = days[0];
+
+    strip.innerHTML = days.map((day) => {
+      const count = summariesData.filter((r) => r.day === day && r.status === 'ready').length;
+      const active = day === selectedSummaryDay ? 'active' : '';
+      return `<button type="button" class="summary-day-pill ${active}" data-summary-day="${escapeHtml(day)}"><i class="ti ti-calendar-event"></i><span>${escapeHtml(day)}</span>${count ? `<span class="badge bg-white bg-opacity-25 text-white">${count}</span>` : ''}</button>`;
+    }).join('');
+
+    const dayRows = summariesData
+      .filter((r) => r.day === selectedSummaryDay)
+      .sort((a, b) => (a.camera ? 1 : 0) - (b.camera ? 1 : 0));
+
+    list.innerHTML = dayRows.map((row) => {
+      const scope = row.camera ? escapeHtml(row.camera_name || row.camera) : escapeHtml(window.uiText('Cả hệ thống'));
+      const isSystem = !row.camera;
+      const isActive = String(activeSummaryId) === String(row.id);
+      const statusHtml = row.status === 'ready'
+        ? `<span class="badge bg-green-lt"><i class="ti ti-player-play me-1"></i>${row.clip_count} cảnh · ${row.event_count} sự kiện</span>`
+        : row.status === 'running'
+        ? '<span class="badge bg-yellow-lt"><span class="spinner-border spinner-border-sm me-1"></span>Đang dựng…</span>'
+        : row.status === 'empty'
+        ? '<span class="badge bg-secondary-lt">Không có video</span>'
+        : `<span class="badge bg-red-lt" title="${escapeHtml(row.error || '')}">Lỗi</span>`;
+      const excerpt = row.narration ? `<div class="text-white-50 small" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${escapeHtml(row.narration)}</div>` : '';
+      return `<div class="summary-reel-card ${isSystem ? 'is-system' : ''} ${isActive ? 'active' : ''}" ${row.status === 'ready' ? `data-summary-play="${row.id}" role="button" tabindex="0"` : ''}>
+        <div class="d-flex justify-content-between align-items-center gap-2">
+          <div class="fw-bold text-white text-truncate"><i class="ti ${isSystem ? 'ti-world' : 'ti-video'} me-1 text-info"></i>${scope}</div>
+          ${row.status === 'ready' ? '<i class="ti ti-player-play-filled text-info"></i>' : ''}
+        </div>
+        <div>${statusHtml}</div>
+        ${excerpt}
+      </div>`;
+    }).join('');
+  }
+
   async function loadSummaries() {
     const { summaries } = await api('/api/daily-summaries');
+    summariesData = summaries || [];
     const picker = document.getElementById('summary-camera');
-    if (picker.options.length - 1 !== cameras.length) {
+    if (picker && picker.options.length - 1 !== cameras.length) {
       const chosen = picker.value;
       picker.innerHTML = `<option value="">${escapeHtml(window.uiText('Cả hệ thống'))}</option>` + cameras.map((c) => `<option value="${escapeHtml(c.cameraId)}">${escapeHtml(c.cameraName || c.cameraId)}</option>`).join('');
       picker.value = chosen;
     }
-    const badge = document.getElementById('summary-count-badge');
-    if (badge) { badge.textContent = String(summaries.length); badge.classList.toggle('d-none', summaries.length === 0); }
-    document.getElementById('summary-empty').classList.toggle('d-none', summaries.length > 0);
-    const list = document.getElementById('summary-list');
-    list.innerHTML = summaries.map((row) => {
-      const t = (text, params) => escapeHtml(window.uiText(text, params));
-      const label = { ready: t('{0} cảnh / {1} sự kiện', { 0: row.clip_count, 1: row.event_count }), running: t('Đang tạo…'), empty: t('Không có video trong ngày'), error: t('Lỗi: {0}', { 0: row.error || '' }), pending: t('Đang chờ') }[row.status] || escapeHtml(row.status);
-      const play = row.status === 'ready' ? `<button class="btn btn-sm btn-primary" data-summary-play="${row.id}" type="button"><i class="ti ti-player-play me-1"></i>${t('Xem')}</button>` : '';
-      const note = row.narration ? `<div class="text-secondary small mt-1">${escapeHtml(row.narration)}</div>` : '';
-      const scope = row.camera ? escapeHtml(row.camera_name || row.camera) : escapeHtml(window.uiText('Cả hệ thống'));
-      return `<div class="list-group-item px-0"><div class="d-flex justify-content-between align-items-center gap-2"><div><strong>${escapeHtml(row.day)}</strong> <span class="badge bg-secondary-lt ms-1">${scope}</span> <span class="text-secondary small ms-2">${label}</span></div><div class="d-flex gap-2">${play}</div></div>${note}</div>`;
-    }).join('');
+    renderSummariesStudio();
     clearTimeout(summaryTimer);
-    if (summaries.some((row) => row.status === 'running')) summaryTimer = setTimeout(() => loadSummaries().catch(() => {}), 8000);
+    if (summariesData.some((row) => row.status === 'running')) summaryTimer = setTimeout(() => loadSummaries().catch(() => {}), 8000);
   }
+
   document.addEventListener('click', async (event) => {
+    const dayBtn = event.target.closest('[data-summary-day]');
+    if (dayBtn) {
+      selectedSummaryDay = dayBtn.dataset.summaryDay || '';
+      renderSummariesStudio();
+      return;
+    }
     const play = event.target.closest('[data-summary-play]');
     if (!play) return;
-    const originalHtml = play.innerHTML;
-    play.disabled = true;
-    play.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tải…';
+    const id = play.dataset.summaryPlay;
+    const row = summariesData.find((r) => String(r.id) === String(id));
+    activeSummaryId = id;
+    renderSummariesStudio();
+
+    const titleEl = document.getElementById('summary-active-title');
+    const metaEl = document.getElementById('summary-active-meta');
+    const narrEl = document.getElementById('summary-active-narration');
+    const dlEl = document.getElementById('summary-download-btn');
+    const placeholder = document.getElementById('summary-player-placeholder');
+    const player = document.getElementById('summary-player');
+
+    if (row && titleEl && metaEl && narrEl) {
+      titleEl.textContent = `${row.day} · ${row.camera ? (row.camera_name || row.camera) : 'Cả hệ thống'}`;
+      metaEl.textContent = `${row.clip_count || 0} cảnh nổi bật / ${row.event_count || 0} sự kiện trong ngày`;
+      narrEl.textContent = row.narration || 'Không có lời thuyết minh.';
+    }
+    if (placeholder) placeholder.innerHTML = '<span class="spinner-border text-info me-2"></span><span class="small">Đang tải video tóm tắt…</span>';
+    placeholder?.classList.remove('d-none');
+    player?.classList.add('d-none');
+    dlEl?.classList.add('d-none');
+
     try {
-      const res = await fetch(`/api/daily-summaries/${play.dataset.summaryPlay}/video`, { headers: { Authorization: `Bearer ${getApiKey()}` } });
+      const res = await fetch(`/api/daily-summaries/${encodeURIComponent(id)}/video`, { headers: { Authorization: `Bearer ${getApiKey()}` } });
       if (!res.ok) throw new Error(`Không tải được video (HTTP ${res.status})`);
-      const player = document.getElementById('summary-player');
       if (player.dataset.url) URL.revokeObjectURL(player.dataset.url);
       player.dataset.url = URL.createObjectURL(await res.blob());
       player.src = player.dataset.url;
+      placeholder?.classList.add('d-none');
       player.classList.remove('d-none');
-      player.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (dlEl) {
+        dlEl.href = player.dataset.url;
+        dlEl.download = `summary-${row?.day || id}.mp4`;
+        dlEl.classList.remove('d-none');
+      }
       player.play().catch(() => {});
     } catch (error) {
+      if (placeholder) placeholder.innerHTML = `<div class="text-danger small"><i class="ti ti-alert-circle me-1"></i>${escapeHtml(error.message)}</div>`;
       showToast(error.message, 'danger');
-    } finally {
-      play.disabled = false;
-      play.innerHTML = originalHtml;
     }
   });
   document.getElementById('summary-generate').addEventListener('click', async (event) => {
