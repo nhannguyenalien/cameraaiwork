@@ -2554,19 +2554,19 @@
       selectedEventIds.clear(); updateEventsBulkBar();
       eventsRenderSignature = '';
       await loadEvents();
-      showToast(`Đã đánh dấu đã xem ${ids.length} sự kiện`, 'success');
+      showToast(window.uiText('Đã đánh dấu đã xem {0} sự kiện', { 0: ids.length }), 'success');
     } catch (error) { showToast(error.message, 'danger'); }
   });
   document.getElementById('events-bulk-delete')?.addEventListener('click', async () => {
     const ids = [...selectedEventIds].map(Number).filter(Boolean);
     if (!ids.length) return;
-    if (!confirm(`Xóa vĩnh viễn ${ids.length} sự kiện (kèm ảnh và clip)?`)) return;
+    if (!confirm(window.uiText('Xóa vĩnh viễn {0} sự kiện (kèm ảnh và clip)?', { 0: ids.length }))) return;
     try {
       await api('/api/events/bulk', { method: 'DELETE', body: JSON.stringify({ ids }) });
       selectedEventIds.clear(); updateEventsBulkBar();
       eventsRenderSignature = '';
       await loadEvents();
-      showToast(`Đã xóa ${ids.length} sự kiện`, 'success');
+      showToast(window.uiText('Đã xóa {0} sự kiện', { 0: ids.length }), 'success');
     } catch (error) { showToast(error.message, 'danger'); }
   });
   document.getElementById('event-filter-reset')?.addEventListener('click', () => {
@@ -2695,9 +2695,9 @@
     const player = document.getElementById('summary-player');
 
     if (row && titleEl && metaEl && narrEl) {
-      titleEl.textContent = `${row.day} · ${row.camera ? (row.camera_name || row.camera) : 'Cả hệ thống'}`;
-      metaEl.textContent = `${row.clip_count || 0} cảnh nổi bật / ${row.event_count || 0} sự kiện trong ngày`;
-      narrEl.textContent = row.narration || 'Không có lời thuyết minh.';
+      titleEl.textContent = `${row.day} · ${row.camera ? (row.camera_name || row.camera) : window.uiText('Cả hệ thống')}`;
+      metaEl.textContent = window.uiText('{0} cảnh nổi bật / {1} sự kiện trong ngày', { 0: row.clip_count || 0, 1: row.event_count || 0 });
+      narrEl.textContent = row.narration || window.uiText('Không có lời thuyết minh.');
     }
     if (placeholder) placeholder.innerHTML = '<span class="spinner-border text-info me-2"></span><span class="small">Đang tải video tóm tắt…</span>';
     placeholder?.classList.remove('d-none');
