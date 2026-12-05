@@ -30,14 +30,20 @@ export const SUMMARY_STATEMENTS = [
 ];
 
 const CLIP_SECONDS = 3.5;
+const MIN_CLIP_SECONDS = 1.2;
 const FADE = 0.4; // cross-dissolve length between consecutive scenes
 const CHUNK = 12; // clips per xfade pass (keeps open inputs / memory small)
 const targetSeconds = () => Math.min(300, Math.max(30, Number(process.env.DAILY_SUMMARY_SECONDS) || 180));
-const CLUSTER_MS = 2 * 60_000;
+const CLUSTER_MS = 35_000; // per-camera burst window: keeps distinct cameras & scenes while merging back-to-back retriggers
 const TZ = () => process.env.DAILY_SUMMARY_TZ || "Asia/Ho_Chi_Minh";
 
-// Pure rule-based selection (no AI): score, de-duplicate bursts across cameras,
-// cap per camera, then spread over the day and return in time order.
+export function isPriorityEvent(event) {
+  return Number(event?.threat_level) >= 2 || (Number(event?.people_count) > 0 && !event?.person_id);
+}
+
+// Pure rule-based selection (no AI): score, de-duplicate rapid bursts PER CAMERA
+// (never merging distinct cameras together), cap per camera, then spread over
+// the day and return in time order.
 export function scoreEvent(event) {
   let score = 1;
   const threat = Number(event.threat_level) || 0;
@@ -48,22 +54,25 @@ export function scoreEvent(event) {
   return score;
 }
 
-export function selectClips(events, { targetClips = Math.floor(targetSeconds() / CLIP_SECONDS), perCamera } = {}) {
+export function selectClips(events, { targetClips = Math.floor(targetSeconds() / MIN_CLIP_SECONDS), perCamera } = {}) {
   const all = events.map((e) => ({ ...e, ms: new Date(e.timestamp).getTime(), score: scoreEvent(e) })).sort((a, b) => a.ms - b.ms);
   // High-security alerts (threat >= 2) are never merged away by the burst de-duplication.
   const alerts = all.filter((e) => Number(e.threat_level) >= 2);
   const rows = all.filter((e) => !(Number(e.threat_level) >= 2));
-  // 1) burst clusters: keep the best event per ~3 minute window
-  const clusters = [];
+  // 1) per-camera burst clusters: merge only back-to-back triggers on the SAME camera
+  const clustersByCamera = new Map();
   for (const row of rows) {
-    const last = clusters.at(-1);
+    const camKey = String(row.camera || "");
+    if (!clustersByCamera.has(camKey)) clustersByCamera.set(camKey, []);
+    const list = clustersByCamera.get(camKey);
+    const last = list.at(-1);
     if (last && row.ms - last.end <= CLUSTER_MS) { last.end = row.ms; if (row.score > last.best.score) last.best = row; }
-    else clusters.push({ end: row.ms, best: row });
+    else list.push({ end: row.ms, best: row });
   }
-  let picks = [...clusters.map((c) => c.best), ...alerts];
+  let picks = [...[...clustersByCamera.values()].flat().map((c) => c.best), ...alerts];
   // 2) per-camera cap so one noisy camera cannot own the video
   const cameras = new Set(picks.map((p) => p.camera)).size || 1;
-  const cap = perCamera || Math.max(2, Math.ceil((targetClips / cameras) * 1.5));
+  const cap = perCamera || Math.max(4, Math.ceil((targetClips / cameras) * 1.5));
   const used = new Map();
   picks = picks.sort((a, b) => b.score - a.score || a.ms - b.ms).filter((p) => {
     const n = used.get(p.camera) || 0;
@@ -89,6 +98,26 @@ export function selectClips(events, { targetClips = Math.floor(targetSeconds() /
   return picks.slice(0, targetClips).sort((a, b) => a.ms - b.ms);
 }
 
+// Adaptive pacing: priority clips (alerts / unknown person) play at 1x for
+// clarity (~3.2-3.5s); routine clips speed up (2x-4x timelapse) when a day is
+// busy so 100-150 events still fit inside ~3 minutes with full action coverage.
+export function planClipPacing(clips, totalTargetSec = targetSeconds()) {
+  if (!clips.length) return [];
+  const priorityCount = clips.filter(isPriorityEvent).length;
+  const routineCount = clips.length - priorityCount;
+  const priorityOut = priorityCount > 30 ? 2.5 : CLIP_SECONDS;
+  const remaining = Math.max(routineCount * MIN_CLIP_SECONDS, totalTargetSec - priorityCount * priorityOut);
+  const routineOut = routineCount > 0 ? Math.min(CLIP_SECONDS, Math.max(MIN_CLIP_SECONDS, remaining / routineCount)) : CLIP_SECONDS;
+  const routineSpeed = routineOut >= 3.0 ? 1 : routineOut >= 2.2 ? 2.5 : routineOut >= 1.6 ? 3.5 : 4;
+
+  return clips.map((clip) => {
+    const priority = isPriorityEvent(clip);
+    const outSeconds = Number((priority ? priorityOut : routineOut).toFixed(2));
+    const speed = priority ? 1 : routineSpeed;
+    return { ...clip, outSeconds, speed, priority };
+  });
+}
+
 function run(cmd, args, { timeoutMs = 120_000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { stdio: ["ignore", "ignore", "pipe"] });
@@ -102,7 +131,9 @@ function run(cmd, args, { timeoutMs = 120_000 } = {}) {
 
 function label(event) {
   const time = new Intl.DateTimeFormat("en-GB", { timeZone: TZ(), hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.timestamp));
-  return `${time}  ${String(event.camera_name || event.camera || "").replace(/[^\p{L}\p{N}\- ]/gu, "")}`.trim();
+  const cam = String(event.camera_name || event.camera || "").replace(/[^\p{L}\p{N}\- ]/gu, "").trim();
+  const speedTag = Number(event.speed) > 1 ? `  ${event.speed}x` : "";
+  return `${time}  ${cam}${speedTag}`.trim();
 }
 
 // Cut CLIP_SECONDS from the middle of each clip, normalise to 720p/25fps
@@ -147,18 +178,31 @@ export async function renderSummary(env, accountId, clips, { fetchClip = downloa
         await writeFile(src, await fetchClip(env, accountId, clip));
         const out = join(dir, `part-${parts.length}.mp4`);
         const text = label(clip).replace(/:/g, "\\:");
-        await run("ffmpeg", ["-y", "-ss", "2", "-i", src, "-t", String(CLIP_SECONDS + FADE), "-an",
-          "-vf", `scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=25,drawtext=text='${text}':x=24:y=h-${timeline?.hourly ? 126 : 48}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8${["", ...timelineFilters(clip, timeline)].join(",")},format=yuv420p`,
+        const outSec = Number(clip.outSeconds) > 0 ? Number(clip.outSeconds) : CLIP_SECONDS;
+        const speed = Number(clip.speed) > 1 ? Number(clip.speed) : 1;
+        const targetDur = outSec + FADE;
+        const readDur = Math.min(9.5, targetDur * speed);
+        const startAt = speed > 1 ? "0.5" : "2";
+        const speedFilter = speed > 1 ? `setpts=PTS/${speed},` : "";
+        await run("ffmpeg", ["-y", "-ss", startAt, "-i", src, "-t", readDur.toFixed(2), "-an",
+          "-vf", `${speedFilter}scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=25,drawtext=text='${text}':x=24:y=h-${timeline?.hourly ? 126 : 48}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8${["", ...timelineFilters(clip, timeline)].join(",")},format=yuv420p`,
+          "-t", targetDur.toFixed(2),
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", out]);
         await rm(src, { force: true });
         const duration = await probeDuration(out);
-        if (duration < FADE * 3) throw new Error("clip too short");
+        if (duration < FADE * 2.2) throw new Error("clip too short");
         parts.push({ file: out, duration, clip });
       } catch (error) {
         console.error(`[daily-summary] clip ${clip.id} skipped:`, error.message || error);
       }
     }
     if (!parts.length) throw new Error("Không có clip nào dùng được");
+    let offset = 0;
+    const usedClips = parts.map((p) => {
+      const item = { ...p.clip, startSec: offset };
+      offset += Math.max(0, p.duration - FADE);
+      return item;
+    });
     let level = parts;
     let pass = 0;
     while (level.length > 1) {
@@ -175,7 +219,7 @@ export async function renderSummary(env, accountId, clips, { fetchClip = downloa
     }
     const final = join(dir, "final.mp4");
     await run("ffmpeg", ["-y", "-i", level[0].file, "-c", "copy", "-movflags", "+faststart", final]);
-    return { bytes: await readFile(final), used: parts.length, usedClips: parts.map((p) => p.clip) };
+    return { bytes: await readFile(final), used: parts.length, usedClips };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
@@ -311,7 +355,14 @@ export async function renderSummaryViaRelay(env, accountId, clips, { timeline, c
     clipSeconds: CLIP_SECONDS,
     fade: FADE,
     timeline,
-    clips: clips.map((c) => ({ id: c.id, timestamp: c.timestamp, camera: c.camera, camera_name: c.camera_name })),
+    clips: clips.map((c) => ({
+      id: c.id,
+      timestamp: c.timestamp,
+      camera: c.camera,
+      camera_name: c.camera_name,
+      outSeconds: c.outSeconds,
+      speed: c.speed,
+    })),
     cues: cues.map((c) => ({
       ...(c.clipId != null ? { clipId: c.clipId } : { at: c.at || 0 }),
       format: c.speech.format,
@@ -389,8 +440,9 @@ export async function generateDailySummary(env, accountId, day, deps = {}, camer
   try {
     const events = await dayEvents(db, accountId, day, camera);
     const cameraName = camera ? (events[0]?.camera_name || camera) : "";
-    const seconds = camera ? Math.min(300, Math.max(30, Number(process.env.DAILY_SUMMARY_CAMERA_SECONDS) || 90)) : undefined;
-    const clips = selectClips(events, camera ? { targetClips: Math.floor(seconds / CLIP_SECONDS), perCamera: Infinity } : {});
+    const seconds = camera ? Math.min(300, Math.max(30, Number(process.env.DAILY_SUMMARY_CAMERA_SECONDS) || 90)) : targetSeconds();
+    const rawClips = selectClips(events, camera ? { targetClips: Math.floor(seconds / MIN_CLIP_SECONDS), perCamera: Infinity } : { targetClips: Math.floor(seconds / MIN_CLIP_SECONDS) });
+    const clips = planClipPacing(rawClips, seconds);
     if (!clips.length) {
       await db.execute({ sql: "UPDATE daily_summaries SET status = 'empty', event_count = 0, clip_count = 0, finished_at = CURRENT_TIMESTAMP WHERE account_id = ? AND day = ?::date AND camera = ?", args: [accountId, day, camera] });
       return { status: "empty" };
@@ -431,7 +483,10 @@ export async function generateDailySummary(env, accountId, day, deps = {}, camer
     // Voice: a short general intro, plus one line per scene that the high-security
     // analysis already described. No AI call here, nothing is guessed from frames.
     const cueTexts = [];
-    usedClips.forEach((clip, i) => { const text = sceneCue(clip, TZ()); if (text) cueTexts.push({ at: i * CLIP_SECONDS, text }); });
+    usedClips.forEach((clip, i) => {
+      const text = sceneCue(clip, TZ());
+      if (text) cueTexts.push({ at: typeof clip.startSec === "number" ? clip.startSec : i * CLIP_SECONDS, text });
+    });
     const finalIntro = introText({ day, totalEvents: events.length, hourly: timeline.hourly, cameraName, alerts: cueTexts.length });
     let narration = finalIntro;
     if (cueTexts.length) narration += "\n" + cueTexts.map((c) => c.text).join("\n");

@@ -8,7 +8,7 @@ const { spawn } = require("child_process");
 const DEFAULT_CLIP_SECONDS = 3.5;
 const DEFAULT_FADE = 0.25;
 const CHUNK = 8;
-const MAX_CLIPS = 120;
+const MAX_CLIPS = 180;
 const JOB_TTL_MS = 10 * 60_000;
 
 function run(cmd, args, { timeoutMs = 120_000 } = {}) {
@@ -39,7 +39,9 @@ function probeDuration(filePath) {
 
 function label(event, tz) {
   const time = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(event.timestamp));
-  return `${time}  ${String(event.camera_name || event.camera || "").replace(/[^\p{L}\p{N}\- ]/gu, "")}`.trim();
+  const cam = String(event.camera_name || event.camera || "").replace(/[^\p{L}\p{N}\- ]/gu, "").trim();
+  const speedTag = Number(event.speed) > 1 ? `  ${event.speed}x` : "";
+  return `${time}  ${cam}${speedTag}`.trim();
 }
 
 function minuteOfDay(timestamp, tz) {
@@ -143,14 +145,21 @@ async function renderJobOnRelay(jobSpec, fetchClip, log = console) {
         await fs.writeFile(src, await fetchClip(clip));
         const out = path.join(dir, `part-${parts.length}.mp4`);
         const text = label(clip, tz).replace(/:/g, "\\:");
-        const vf = `scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=25,drawtext=text='${text}':x=24:y=h-${jobSpec.timeline?.hourly ? 126 : 48}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8${["", ...timelineFilters(clip, jobSpec.timeline, tz)].join(",")},format=yuv420p`;
+        const outSec = Number(clip.outSeconds) > 0 ? Number(clip.outSeconds) : clipSeconds;
+        const speed = Number(clip.speed) > 1 ? Number(clip.speed) : 1;
+        const targetDur = outSec + fade;
+        const readDur = Math.min(9.5, targetDur * speed);
+        const startAt = speed > 1 ? "0.5" : "2";
+        const speedFilter = speed > 1 ? `setpts=PTS/${speed},` : "";
+        const vf = `${speedFilter}scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,fps=25,drawtext=text='${text}':x=24:y=h-${jobSpec.timeline?.hourly ? 126 : 48}:fontsize=30:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=8${["", ...timelineFilters(clip, jobSpec.timeline, tz)].join(",")},format=yuv420p`;
         await run("ffmpeg", [
-          "-y", "-ss", "2", "-i", src, "-t", String(clipSeconds + fade), "-an",
-          "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", out,
+          "-y", "-ss", startAt, "-i", src, "-t", readDur.toFixed(2), "-an",
+          "-vf", vf, "-t", targetDur.toFixed(2),
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", out,
         ]);
         await fs.rm(src, { force: true });
         const duration = await probeDuration(out);
-        if (duration < fade * 3) throw new Error("clip too short");
+        if (duration < fade * 2.2) throw new Error("clip too short");
         parts.push({ file: out, duration, clip });
       } catch (error) {
         log.error(`[relay-summary] clip ${clip.id} skipped:`, error.message || error);
@@ -177,14 +186,19 @@ async function renderJobOnRelay(jobSpec, fetchClip, log = console) {
     await run("ffmpeg", ["-y", "-i", level[0].file, "-c", "copy", "-movflags", "+faststart", finalPath]);
 
     // Mix optional pre-synthesized voice cues (intro + per-clip alerts) on relay CPU.
-    const usedIndexById = new Map(parts.map((p, idx) => [String(p.clip.id), idx]));
+    let cursorSec = 0;
+    const startByClipId = new Map();
+    for (const p of parts) {
+      startByClipId.set(String(p.clip.id), cursorSec);
+      cursorSec += Math.max(0, p.duration - fade);
+    }
     const resolvedCues = [];
     for (const cue of Array.isArray(jobSpec.cues) ? jobSpec.cues : []) {
       if (!cue?.base64) continue;
       if (cue.clipId != null) {
-        const idx = usedIndexById.get(String(cue.clipId));
-        if (idx === undefined) continue;
-        resolvedCues.push({ at: idx * clipSeconds, format: cue.format, base64: cue.base64 });
+        const at = startByClipId.get(String(cue.clipId));
+        if (at === undefined) continue;
+        resolvedCues.push({ at, format: cue.format, base64: cue.base64 });
       } else {
         resolvedCues.push({ at: Number(cue.at) || 0, format: cue.format, base64: cue.base64 });
       }

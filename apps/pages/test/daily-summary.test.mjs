@@ -1,14 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { selectClips, renderSummary } from "../functions/_lib/dailySummary.js";
+import { selectClips, planClipPacing, renderSummary } from "../functions/_lib/dailySummary.js";
 
 const T0 = Date.parse("2026-11-13T00:00:00Z");
 const ev = (id, minutes, camera, extra = {}) => ({ id, camera, timestamp: new Date(T0 + minutes * 60_000).toISOString(), ...extra });
 
-test("bursts across cameras collapse to the best event", () => {
-  const picked = selectClips([ev(1, 0, "a"), ev(2, 1, "b", { threat_level: 3 }), ev(3, 2, "c"), ev(4, 60, "a")], { targetClips: 10 });
-  assert.deepEqual(picked.map((p) => p.id), [1, 2, 4]); // 1 & 3 merge (2 min apart); the alert is always kept
+test("per-camera burst clustering preserves distinct cameras while merging rapid retriggers on same camera", () => {
+  // Two events 20s apart on camera "a" collapse, while camera "b" & "c" in the same minute are preserved
+  const e1 = { id: 1, camera: "a", timestamp: new Date(T0).toISOString() };
+  const e1Dup = { id: 10, camera: "a", timestamp: new Date(T0 + 20_000).toISOString(), people_count: 1 };
+  const e2 = ev(2, 1, "b", { threat_level: 3 });
+  const e3 = ev(3, 1, "c");
+  const e4 = ev(4, 60, "a");
+  const picked = selectClips([e1, e1Dup, e2, e3, e4], { targetClips: 10 });
+  assert.deepEqual(picked.map((p) => p.id), [10, 2, 3, 4]);
 });
 
 test("unknown person beats plain motion; result is capped and in time order", () => {
@@ -134,13 +140,18 @@ test("mixNarration adds an audio track and extends video when speech is longer",
 import { peakWindow } from "../functions/_lib/summaryNarration.js";
 import { hourlyCounts } from "../functions/_lib/dailySummary.js";
 
-test("default target is ~3 minutes (51 clips) spread over the whole day", () => {
+test("default target holds up to 150 clips (~3 min with adaptive speed) spread over the whole day", () => {
   const events = [];
   for (let i = 0; i < 640; i += 1) events.push(ev(i, Math.floor((i / 640) * 1400), `cam${i % 16}`, i % 9 === 0 ? { people_count: 1 } : {}));
   const picked = selectClips(events);
-  assert.equal(picked.length, 51);
+  assert.equal(picked.length, 150);
   const hours = new Set(picked.map((p) => Math.floor((p.ms - T0) / 3600_000)));
-  assert.ok(hours.size >= 18, `only ${hours.size} distinct hours covered`);
+  assert.ok(hours.size >= 20, `only ${hours.size} distinct hours covered`);
+  const paced = planClipPacing(picked, 180);
+  const routine = paced.find((c) => !c.priority);
+  const priority = paced.find((c) => c.priority);
+  assert.equal(priority.speed, 1);
+  assert.ok(routine.speed >= 2.5, `expected routine timelapse speed >= 2.5x, got ${routine.speed}`);
 });
 
 test("peak window and hourly counts describe the whole day", () => {
@@ -176,7 +187,8 @@ test("per-camera summary filters by camera, uses a shorter reel and its own key"
   let rendered;
   const result = await generateDailySummary(env, "a", "2026-11-13", { render: async (_e, _a, clips) => { rendered = clips; return { bytes: Buffer.from("v"), used: clips.length }; } }, "cam-x");
   assert.equal(result.status, "ready");
-  assert.equal(rendered.length, 25); // 90s / 3.5s
+  assert.equal(rendered.length, 60); // all 60 events preserved inside 90s adaptive budget (up to 75)
+  assert.ok(rendered.every((c) => c.speed >= 2.5 && c.outSeconds <= 2.0));
   assert.match(result.key, /summaries\/2026-11-13-cam-x\.mp4$/);
   const select = sqls.find((q) => q.sql.includes("people_count"));
   assert.deepEqual(select.args.slice(-2), ["cam-x", "cam-x"]);
