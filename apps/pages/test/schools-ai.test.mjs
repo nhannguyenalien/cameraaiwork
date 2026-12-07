@@ -91,3 +91,26 @@ test("operator tolerates a tool directive wrapped in an answer response", async 
   });
   assert.equal(result.answer, "Có một site.");
 });
+
+test("operator breaks duplicate tool loops and synthesizes a final answer without throwing", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  let executed = 0;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (_url, options) => {
+    calls += 1;
+    const body = JSON.parse(options.body);
+    if (calls <= 2) {
+      return Response.json({ request_id: REQUEST_1, type: "tool", tool_call_id: `tool-${calls}`, name: "list_sites", args: {} });
+    }
+    assert.match(body.messages.at(-1).content, /KHÔNG gọi thêm công cụ/);
+    return Response.json({ request_id: REQUEST_1, type: "answer", answer: "Hiện có 1 nhà là Nhà chính." });
+  };
+  const result = await chatSchoolsOperator({ SCHOOLSAI_API_KEY: "test-key" }, {
+    requestId: REQUEST_1, session: "account-1", messages: [{ role: "user", content: "Có site nào?" }],
+    execute: async () => { executed += 1; return [{ id: "site-1", name: "Nhà chính" }]; },
+  });
+  assert.equal(executed, 1);
+  assert.equal(calls, 3);
+  assert.equal(result.answer, "Hiện có 1 nhà là Nhà chính.");
+});

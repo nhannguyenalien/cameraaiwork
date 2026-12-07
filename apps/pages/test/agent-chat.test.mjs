@@ -130,3 +130,77 @@ test("Gemini receives short event videos as inline data", async (t) => {
   assert.equal(result.answer, "Một người đi vào lúc đầu clip.");
   assert.equal(result.toolResults[0].result.kind, "video");
 });
+
+test("OpenAI stops duplicate tool loops and synthesizes a final grounded answer", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let requestCount = 0;
+  let executedCount = 0;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (_url, options) => {
+    requestCount += 1;
+    const body = JSON.parse(options.body);
+    if (requestCount <= 2) {
+      return Response.json({
+        model: "gpt-test",
+        output: [{ type: "function_call", name: "list_sites", call_id: `call-${requestCount}`, arguments: "{}" }],
+      });
+    }
+    // 3rd call must be the final synthesis call with tools disabled
+    assert.equal("tools" in body, false);
+    return Response.json({ model: "gpt-test", output_text: "Nhà hiện có 1 site là Nhà chính.", output: [] });
+  };
+  const result = await chatOpenAI({ apiKey: "test" }, [{ role: "user", content: "Có site nào?" }], async () => {
+    executedCount += 1;
+    return [{ id: "st-1", name: "Nhà chính" }];
+  });
+  assert.equal(executedCount, 1);
+  assert.equal(requestCount, 3);
+  assert.equal(result.answer, "Nhà hiện có 1 site là Nhà chính.");
+});
+
+test("butler houseContext is injected into system prompt and oversized event payloads are compacted", async (t) => {
+  const originalFetch = globalThis.fetch;
+  let requestCount = 0;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (_url, options) => {
+    requestCount += 1;
+    const body = JSON.parse(options.body);
+    if (requestCount === 1) {
+      assert.match(body.instructions, /Camera Cổng/);
+      assert.match(body.instructions, /Anh Nam/);
+      return Response.json({
+        model: "gpt-test",
+        output: [{ type: "function_call", name: "list_recent_events", call_id: "call-ev", arguments: JSON.stringify({ limit: 50 }) }],
+      });
+    }
+    const toolOut = JSON.parse(body.input.at(-1).output);
+    assert.equal(toolOut.result.truncated, true);
+    assert.equal(toolOut.result.shown, 25);
+    assert.equal("ai_raw" in toolOut.result.events[0], false);
+    return Response.json({ model: "gpt-test", output_text: "Hôm nay có nhiều lượt ghi nhận ở Camera Cổng.", output: [] });
+  };
+  const hugeEvents = Array.from({ length: 40 }, (_, i) => ({
+    id: i + 1,
+    timestamp: "2026-12-06T08:00:00Z",
+    camera: "cam-gate",
+    camera_name: "Camera Cổng",
+    type: "Person",
+    ai_raw: "x".repeat(500),
+    image_key: `img/${i}.jpg`,
+    people: [],
+  }));
+  const result = await chatOpenAI(
+    { apiKey: "test" },
+    [{ role: "user", content: "Xem sự kiện gần đây" }],
+    async () => hugeEvents,
+    {
+      houseContext: {
+        sites: [{ id: "st-1", name: "Nhà chính" }],
+        cameras: [{ id: "cam-1", site_id: "st-1", name: "Camera Cổng", stream: "cam-gate", record_on_person: 1 }],
+        namedPeople: [{ id: "p-1", label: "Anh Nam" }],
+        unnamedPeopleCount: 2,
+      },
+    },
+  );
+  assert.equal(result.answer, "Hôm nay có nhiều lượt ghi nhận ở Camera Cổng.");
+});

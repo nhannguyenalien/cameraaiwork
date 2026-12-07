@@ -6,6 +6,56 @@ import { errorJson, json, withErrorHandling } from "../../_lib/http.js";
 import { resolveTimeRange } from "../../_lib/cameraAgent.js";
 import { listAgentMessages, saveAgentMessage } from "../../_lib/agentMessages.js";
 import { chatSchoolsOperator, schoolsAiConfigured } from "../../_lib/schoolsAi.js";
+import { getDb } from "../../_lib/db.js";
+
+async function loadHouseContext(env, accountId) {
+  try {
+    const db = getDb(env, "api.agent.chat.houseContext");
+    const [sitesRes, camerasRes, namedRes, unnamedRes] = await Promise.all([
+      db.execute({
+        sql: "SELECT id, name FROM sites WHERE account_id = ? ORDER BY name, id LIMIT 15",
+        args: [accountId],
+      }),
+      db.execute({
+        sql: "SELECT id, site_id, name, stream, record_on_person FROM cameras WHERE account_id = ? ORDER BY name, id LIMIT 30",
+        args: [accountId],
+      }),
+      db.execute({
+        sql: "SELECT id, label FROM people WHERE account_id = ? AND NULLIF(trim(label), '') IS NOT NULL ORDER BY last_seen_at DESC LIMIT 30",
+        args: [accountId],
+      }),
+      db.execute({
+        sql: "SELECT COUNT(*)::int AS count FROM people WHERE account_id = ? AND NULLIF(trim(label), '') IS NULL",
+        args: [accountId],
+      }),
+    ]);
+    return {
+      sites: sitesRes.rows || [],
+      cameras: camerasRes.rows || [],
+      namedPeople: namedRes.rows || [],
+      unnamedPeopleCount: Number(unnamedRes.rows?.[0]?.count || 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function formatConfirmedAnswer(action, args = {}, result = {}) {
+  switch (action) {
+    case "label_person":
+      return result?.label ? `Đã lưu tên **${result.label}** thành công.` : "Đã xóa tên của người này.";
+    case "set_recording":
+      return `Đã ${args.recordOnPerson ? "bật" : "tắt"} chế độ ghi hình khi phát hiện người.`;
+    case "move_camera":
+      return `Đã gửi lệnh điều khiển camera (${args.command}${args.preset ? ` · ${args.preset}` : ""}).`;
+    case "add_camera":
+      return `Đã thêm camera **${args.name || args.ip}** vào hệ thống.`;
+    case "update_camera_config":
+      return "Đã cập nhật cấu hình camera thành công.";
+    default:
+      return `Đã thực hiện ${action} thành công.`;
+  }
+}
 
 async function credentials(env, accountId) {
   const [openai, gemini] = await Promise.all([
@@ -88,13 +138,15 @@ async function nextIdentification(execute, context = {}, skipActive = false) {
 async function automaticAttachments(question, timezoneOffsetMinutes, execute, toolResults = []) {
   const kind = requestedMedia(question);
   if (!kind) return [];
+  if (kind === "image" && toolResults.some((item) => item.action === "inspect_camera_snapshot")) return [];
   const count = requestedMediaCount(question);
   const inspected = toolResults
     .filter((item) => item.action === "inspect_event_media" && item.result?.source?.eventId && item.result?.kind === kind)
     .map((item) => ({ eventId: item.result.source.eventId, kind }));
+  if (inspected.length >= count) return inspected.slice(0, count);
   const range = resolveTimeRange(question, { timezoneOffsetMinutes });
   const events = await execute("list_recent_events", {
-    from: range.start.toISOString(), to: range.end.toISOString(), type: "Person", limit: 100,
+    from: range.start.toISOString(), to: range.end.toISOString(), type: "Person", limit: Math.max(count * 4, 24),
   });
   const available = (Array.isArray(events) ? events : [])
     .filter((event) => kind === "video" ? event.video_status === "ready" : Boolean(event.image_key))
@@ -147,18 +199,21 @@ export const onRequestPost = withErrorHandling(async (context) => {
       persistTurn(context, null, answer);
       return json({ ...next, answer, action, result, requestId: clientRequestId });
     }
-    const answer = `Đã thực hiện ${action} thành công.`;
+    const answer = formatConfirmedAnswer(action, args, result);
     persistTurn(context, null, answer);
     return json({ answer, action, result, requestId: clientRequestId });
   }
 
   const messages = Array.isArray(body.messages) ? body.messages : [];
   if (!messages.length || !messages.some((item) => item?.role === "user" && String(item.content || "").trim())) return errorJson("messages phải có câu hỏi của người dùng", 400);
-  const configured = await credentials(context.env, context.data.accountId);
+  const [configured, houseContext] = await Promise.all([
+    credentials(context.env, context.data.accountId),
+    loadHouseContext(context.env, context.data.accountId),
+  ]);
   const timezoneOffsetMinutes = Number.isFinite(Number(body.timezoneOffsetMinutes))
     ? Math.max(-720, Math.min(840, Math.trunc(Number(body.timezoneOffsetMinutes))))
     : 420;
-  const runtime = { timezoneOffsetMinutes, now: new Date(), language: body.language };
+  const runtime = { timezoneOffsetMinutes, now: new Date(), language: body.language, houseContext };
   let order = body.provider === "schoolsai" ? ["schoolsai"] : body.provider === "openai" ? ["openai"] : body.provider === "gemini" ? ["gemini"] : ["schoolsai", "openai", "gemini"];
   const failures = [];
   const execute = async (action, args) => responseValue(await executeAgentAction(action, args, context));

@@ -23,12 +23,12 @@ export const AGENT_ACTIONS = Object.freeze({
     parameters: {},
   },
   list_people: {
-    description: "Liệt kê người đã nhận diện, kể cả người chưa đặt tên",
+    description: "Liệt kê/tìm người đã nhận diện (hỗ trợ lọc named/unnamed và tìm theo tên)",
     readOnly: true,
-    parameters: {},
+    parameters: { filter: "all|named|unnamed", search: "tên cần tìm", limit: "integer 1..50" },
   },
   list_recent_events: {
-    description: "Tìm event gần đây theo thời gian, camera, người hoặc trạng thái",
+    description: "Lấy danh sách sự kiện gần đây theo thời gian, camera, người hoặc trạng thái",
     readOnly: true,
     parameters: {
       limit: "integer 1..100",
@@ -41,7 +41,7 @@ export const AGENT_ACTIONS = Object.freeze({
     },
   },
   summarize_events: {
-    description: "Đếm chính xác event phát hiện người, lượt khuôn mặt và người duy nhất trong một khoảng thời gian; ưu tiên tool này cho câu hỏi 'bao nhiêu'",
+    description: "Tổng hợp hoạt động trong khoảng thời gian: ai đã đến (có tên & người lạ), số lượt, số event và theo từng camera. Ưu tiên dùng tool này cho câu hỏi 'ai đến', 'bao nhiêu', 'tình hình hôm nay'",
     readOnly: true,
     parameters: {
       from: "ISO datetime, required",
@@ -50,8 +50,13 @@ export const AGENT_ACTIONS = Object.freeze({
       camera: "camera stream",
     },
   },
+  check_cameras_health: {
+    description: "Kiểm tra nhanh trạng thái online/offline và PTZ của TẤT CẢ camera (hoặc theo siteId) trong 1 lần gọi",
+    readOnly: true,
+    parameters: { siteId: "optional site id" },
+  },
   camera_status: {
-    description: "Kiểm tra camera/relay online và khả năng PTZ",
+    description: "Kiểm tra trạng thái online và PTZ của 1 camera cụ thể",
     readOnly: true,
     parameters: { siteId: "required", cameraId: "required" },
   },
@@ -129,10 +134,17 @@ const ACTION_SCHEMAS = {
       rtspPort: { type: "integer", minimum: 1, maximum: 65535 },
       onvifPort: { type: "integer", minimum: 1, maximum: 65535 }, rtspPath: STRING, autoConfigure: { type: "boolean" },
     },
-    required: ["siteId", "name", "ip", "username", "password", "rtspPort", "onvifPort", "rtspPath", "autoConfigure"],
+    required: ["siteId", "name", "ip", "username", "password"],
   },
   list_cameras: { type: "object", properties: {}, additionalProperties: false },
-  list_people: { type: "object", properties: {}, additionalProperties: false },
+  list_people: {
+    type: "object", additionalProperties: false,
+    properties: {
+      filter: { type: "string", enum: ["all", "named", "unnamed"] },
+      search: { type: "string", maxLength: 100 },
+      limit: { type: "integer", minimum: 1, maximum: 50 },
+    },
+  },
   list_recent_events: {
     type: "object", additionalProperties: false,
     properties: { limit: { type: "integer", minimum: 1, maximum: 100 }, from: STRING, to: STRING, camera: STRING, personId: STRING, type: STRING, acknowledged: { type: "boolean" } },
@@ -141,6 +153,10 @@ const ACTION_SCHEMAS = {
     type: "object", additionalProperties: false,
     properties: { from: STRING, to: STRING, siteId: STRING, camera: STRING },
     required: ["from", "to"],
+  },
+  check_cameras_health: {
+    type: "object", additionalProperties: false,
+    properties: { siteId: STRING },
   },
   camera_status: CAMERA_PAIR, camera_config: CAMERA_PAIR, get_live_link: CAMERA_PAIR, get_snapshot_link: CAMERA_PAIR,
   inspect_camera_snapshot: { type: "object", additionalProperties: false, properties: { siteId: STRING, cameraId: STRING, question: { type: "string", maxLength: 500 } }, required: ["siteId", "cameraId"] },
@@ -153,6 +169,14 @@ const ACTION_SCHEMAS = {
 
 export function actionTools() {
   return Object.entries(AGENT_ACTIONS).map(([name, definition]) => ({ name, description: definition.description, parameters: ACTION_SCHEMAS[name] }));
+}
+
+export function compactToolCatalogText() {
+  return Object.entries(AGENT_ACTIONS).map(([name, def]) => {
+    const params = Object.entries(def.parameters || {}).map(([k, v]) => `${k}(${v})`).join(", ");
+    const tag = def.readOnly ? "" : " [cần xác nhận]";
+    return `- ${name}(${params})${tag}: ${def.description}`;
+  }).join("\n");
 }
 
 function nonEmpty(value) {

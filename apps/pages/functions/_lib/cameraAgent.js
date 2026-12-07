@@ -83,26 +83,40 @@ export function buildVisits(events, gapMs = VISIT_GAP_MS) {
   return visits;
 }
 
+const MAX_PROMPT_EVENTS = 35;
+
 function contextPrompt(question, range, cameras, events, visits) {
+  const recentEvents = events.slice(-MAX_PROMPT_EVENTS).map((event) => ({
+    id: Number(event.id),
+    timestamp: event.timestamp,
+    type: event.type,
+    site: event.site_name || event.site_id,
+    camera: event.camera_name || event.camera,
+    people: peopleForEvent(event),
+    hasImage: Boolean(event.image_key),
+    ...(event.video_status && event.video_status !== "none" ? { videoStatus: event.video_status } : {}),
+  }));
   return JSON.stringify({
     question,
     timeRange: { start: range.start.toISOString(), end: range.end.toISOString(), timezoneOffsetMinutes: range.timezoneOffsetMinutes },
-    cameraInventory: cameras,
-    visits,
-    events: events.map((event) => ({
-      id: Number(event.id), timestamp: event.timestamp, type: event.type,
-      site: event.site_name || event.site_id, camera: event.camera_name || event.camera,
-      people: peopleForEvent(event), hasImage: Boolean(event.image_key), videoStatus: event.video_status,
+    cameraInventory: cameras.map((c) => ({
+      name: c.camera_name || c.name || c.stream,
+      site: c.site_name || c.site_id,
+      recordOnPerson: Boolean(c.record_on_person),
     })),
+    totalEvents: events.length,
+    visits: visits.slice(0, 40),
+    recentEvents,
+    ...(events.length > MAX_PROMPT_EVENTS ? { eventsTruncated: true } : {}),
   });
 }
 
-const INSTRUCTIONS = `Bạn là trợ lý camera an ninh. Trả lời ngắn gọn bằng tiếng Việt, chỉ dựa trên JSON được cung cấp.
-- Không suy đoán danh tính. Người chưa có label phải gọi là "Người chưa đặt tên" kèm personId.
-- firstSeenAt là lần đầu camera thấy trong phiên; lastSeenAt chỉ là lần cuối thấy, KHÔNG phải bằng chứng rời đi.
-- Khi nói giờ đi phải ghi rõ "ước lượng theo lần cuối xuất hiện".
-- Dẫn event ID quan trọng dạng #123. Nếu không có dữ liệu, nói rõ không có event trong khoảng thời gian.
-- Có thể tóm tắt thông số camera từ cameraInventory nhưng không được bịa thông số thiết bị không có trong dữ liệu.`;
+const INSTRUCTIONS = `Bạn là Quản gia AI camera an ninh — ngắn gọn, điềm tĩnh, dễ đọc, trả lời bằng tiếng Việt chỉ dựa trên JSON được cung cấp.
+- Quy đổi giờ sang giờ địa phương (ví dụ 08:15) theo timezoneOffsetMinutes; ưu tiên gọi tên camera và tên người.
+- Không suy đoán danh tính. Người chưa có label gọi là "Người chưa đặt tên" kèm personId.
+- firstSeenAt là lần đầu camera thấy trong phiên; lastSeenAt là lần cuối thấy (khi nói giờ đi phải ghi rõ "ước lượng theo lần cuối xuất hiện").
+- Dẫn event ID quan trọng dạng #123. Nếu không có dữ liệu, nói ngắn gọn không có sự kiện trong khoảng thời gian.
+- Không bịa thông số thiết bị ngoài cameraInventory.`;
 
 async function responseError(response, provider) {
   const payload = await response.json().catch(() => ({}));

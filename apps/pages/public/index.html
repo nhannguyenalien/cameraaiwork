@@ -953,10 +953,13 @@
               <div class="card">
                 <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
                   <div>
-                    <h3 class="card-title"><i class="ti ti-message-chatbot me-2 text-primary"></i>Trợ lý CameraAIWork</h3>
-                    <div class="text-secondary small">Hỏi lịch sử sự kiện, kiểm tra trạng thái hoặc điều khiển camera bằng tiếng Việt.</div>
+                    <h3 class="card-title"><i class="ti ti-message-chatbot me-2 text-primary"></i>Quản gia AI CameraAIWork</h3>
+                    <div class="text-secondary small">Hỏi tình hình nhà hôm nay, kiểm tra camera hoặc ra lệnh điều khiển bằng tiếng Việt.</div>
                   </div>
-                  <select id="agent-provider" class="form-select form-select-sm" style="width:auto"><option value="auto">Tự chọn AI (SchoolsAI ưu tiên)</option><option value="schoolsai">SchoolsAI</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
+                  <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="agent-clear-context" class="btn btn-outline-secondary btn-sm" title="Bắt đầu phiên chat mới, xóa ngữ cảnh cũ để tiết kiệm token"><i class="ti ti-refresh me-1"></i>Phiên mới</button>
+                    <select id="agent-provider" class="form-select form-select-sm" style="width:auto"><option value="auto">Tự chọn AI (SchoolsAI ưu tiên)</option><option value="schoolsai">SchoolsAI</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option></select>
+                  </div>
                 </div>
                 <details class="agent-config border-bottom bg-light-subtle">
                   <summary class="px-3 py-2 small fw-semibold">
@@ -988,10 +991,10 @@
                 </details>
                 <div id="agent-chat" class="agent-chat card-body"><div class="agent-message assistant p-3">Xin chào! Bạn có thể chọn nhanh gợi ý bên dưới hoặc hỏi trực tiếp về camera, người và sự kiện.</div></div>
                 <div id="agent-suggestions" class="agent-suggestions">
-                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Hôm nay ai đến?">Hôm nay ai đến?</button>
-                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Liệt kê trạng thái tất cả camera">Trạng thái camera</button>
-                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Tóm tắt các sự kiện gần nhất hôm nay">Sự kiện gần nhất</button>
-                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Kiểm tra xem có camera nào đang offline không">Camera offline?</button>
+                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Hôm nay nhà có ai đến?">Hôm nay ai đến?</button>
+                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Kiểm tra trạng thái tất cả camera">Kiểm tra camera</button>
+                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Hôm nay có người lạ nào không?">Có người lạ không?</button>
+                  <button type="button" class="agent-suggestion-chip" data-agent-prompt="Đặt tên từng người lạ qua ảnh">Đặt tên người lạ</button>
                 </div>
                 <form id="agent-form" class="card-footer d-flex gap-2">
                   <input id="agent-input" class="form-control" maxlength="4000" autocomplete="off" placeholder="Nhập yêu cầu cho AI Agent…" required />
@@ -3710,24 +3713,31 @@
   }
 
   const PROPOSAL_LABELS = {
-    ptz_move: 'Xoay camera (PTZ)',
-    camera_light: 'Bật/tắt đèn camera',
-    camera_alarm: 'Bật/tắt còi cảnh báo',
-    rename_person: 'Đổi tên người',
-    rename_camera: 'Đổi tên camera',
-    rename_site: 'Đổi tên nhà / site',
+    move_camera: 'Điều khiển camera (PTZ)',
+    label_person: 'Đặt / đổi tên người',
+    set_recording: 'Bật/tắt ghi hình khi có người',
     add_camera: 'Thêm camera mới',
-    delete_camera: 'Xóa camera',
-    update_camera_settings: 'Cập nhật cài đặt camera',
-    set_recording: 'Thay đổi chế độ ghi hình',
-    set_detection_mode: 'Thay đổi chế độ phát hiện',
+    update_camera_config: 'Cập nhật cấu hình camera',
   };
 
   function formatProposalSummary(proposal) {
     const label = PROPOSAL_LABELS[proposal.action] || proposal.action;
-    const args = proposal.args && typeof proposal.args === 'object' ? Object.entries(proposal.args).filter(([, v]) => v !== undefined && v !== null && v !== '') : [];
-    const detail = args.map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ');
+    const args = proposal.args && typeof proposal.args === 'object'
+      ? Object.entries(proposal.args).filter(([, v]) => v !== undefined && v !== null && v !== '')
+      : [];
+    const detail = args.map(([k, v]) => {
+      if (k === 'password') return 'password: ••••••';
+      if (k === 'recordOnPerson') return `Ghi hình: ${v ? 'Bật' : 'Tắt'}`;
+      return `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`;
+    }).join(' · ');
     return { label, detail };
+  }
+
+  function formatAgentText(content) {
+    return escapeHtml(String(content || ''))
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\n/g, '<br>');
   }
 
   function appendAgentMessage(role, content, proposals = [], toolResults = [], attachments = [], conversationContext = agentConversationContext, source = 'chat', allowMedia = false) {
@@ -3735,7 +3745,7 @@
     const wrapper = document.createElement('div');
     wrapper.className = `agent-message ${role} p-3 mt-3${source === 'patrol' ? ' patrol' : ''}`;
     const text = document.createElement('div');
-    text.textContent = content;
+    text.innerHTML = role === 'assistant' ? formatAgentText(content) : escapeHtml(String(content || '')).replace(/\n/g, '<br>');
     wrapper.appendChild(text);
     proposals.forEach((proposal) => {
       const id = crypto.randomUUID();
@@ -3785,12 +3795,22 @@
       for (const message of messages) {
         lastAgentMessageId = Math.max(lastAgentMessageId, Number(message.id) || 0);
         if (isPoll && message.source !== 'patrol') continue;
-        agentMessages.push({ role: message.role, content: message.content });
+        if (message.source !== 'patrol') agentMessages.push({ role: message.role, content: message.content });
         appendAgentMessage(message.role, message.content, [], [], [], null, message.source);
       }
       agentHistoryLoaded = true;
     } catch (_) {}
   }
+
+  document.getElementById('agent-clear-context')?.addEventListener('click', () => {
+    if (agentRequestInFlight) return;
+    agentMessages.length = 0;
+    agentConversationContext = null;
+    agentProposals.clear();
+    const chat = document.getElementById('agent-chat');
+    chat.innerHTML = '<div class="agent-message assistant p-3">Đã bắt đầu phiên mới. Quản gia sẵn sàng hỗ trợ bạn!</div>';
+    document.getElementById('agent-input')?.focus();
+  });
 
   document.getElementById('agent-suggestions')?.addEventListener('click', (event) => {
     const chip = event.target.closest('[data-agent-prompt]');
@@ -3821,7 +3841,7 @@
     chat.scrollTop = chat.scrollHeight;
     try {
       const result = await api('/api/agent/chat', { method: 'POST', body: JSON.stringify({
-        messages: agentMessages.slice(-20),
+        messages: agentMessages.slice(-10),
         provider: document.getElementById('agent-provider').value,
         language: window.dashboardLanguage?.() || document.documentElement.lang || 'vi',
         timezoneOffsetMinutes: -new Date().getTimezoneOffset(),
