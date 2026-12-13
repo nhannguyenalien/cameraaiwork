@@ -7,7 +7,11 @@ const recentTargets = new Map();
 const headers = { "Cache-Control": "no-store" };
 
 export const onRequestPost = withErrorHandling(async ({ env, request }) => {
-  if (request.headers.get("Origin") !== new URL(request.url).origin) return errorJson("Yêu cầu không hợp lệ", 403);
+  const origin = request.headers.get("Origin");
+  const fetchSite = request.headers.get("Sec-Fetch-Site");
+  // The browser knows the public origin even when a TLS proxy forwards an internal URL.
+  const sameOrigin = fetchSite ? fetchSite === "same-origin" : origin === new URL(request.url).origin;
+  if (!origin || origin === "null" || !sameOrigin) return errorJson("Yêu cầu không hợp lệ", 403);
   const db = getDb(env, "displays");
   const token = randomSecret();
   const id = await sha256Hex(token);
