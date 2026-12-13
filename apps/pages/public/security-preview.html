@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản gia cổng · Preview 3D</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #100f13; color: #f3e9db; font: 16px system-ui, sans-serif }
+main { max-width: 960px; margin: auto; padding: clamp(16px, 5vw, 48px) }
+h1 { margin: 0; font-size: clamp(24px, 5vw, 40px) }
+p { color: #c4b7a9; line-height: 1.5 }
+#stage { height: clamp(290px, 58vh, 620px); position: relative; border: 1px solid #574132; border-radius: 20px; overflow: hidden; background: radial-gradient(ellipse, #3b211b, #141016 75%); touch-action: pan-y }
+#stage[data-backdrop="obsidian"] { background: radial-gradient(ellipse at 50% 45%, #302e37, #0b0a0e 72%) }
+#stage[data-backdrop="ivory"] { background: radial-gradient(ellipse at 50% 44%, #fff5de, #cbb897 86%) }
+#stage[data-backdrop="daylight"] { background: radial-gradient(ellipse at 50% 44%, #ecf7ff, #9bb6cc 86%) }
+#stage[data-backdrop="pearl"] { background: radial-gradient(ellipse at 50% 44%, #f5f5f5, #a8a8ae 86%) }
+#stage[data-backdrop="moon"] { background: radial-gradient(ellipse at 50% 43%, #364c64, #172334 54%, #090e17 83%) }
+#stage[data-backdrop="underworld"] { background: radial-gradient(ellipse at 50% 74%, #542532, #261421 53%, #0f0a12 83%) }
+#stage[data-backdrop="hall"] {
+  background:
+    radial-gradient(ellipse at 50% 44%, transparent 22%, #08090ddd 84%),
+    linear-gradient(90deg, #171921 13%, #39343b 14%, #171921 17%, #171921 22%, #292b35 24%, #404350 50%, #292b35 76%, #171921 78%, #171921 83%, #39343b 86%, #171921 87%);
+}
+canvas { display: block; width: 100%; height: 100% }
+#loading { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none }
+#loading[hidden] { display: none }
+.effects { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 16px; border: 1px solid #574132; border-radius: 12px; padding: 10px 14px 14px }
+.effects label { cursor: pointer }
+.effects input { accent-color: #f4ba79 }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px }
+button, select { font: inherit; color: inherit; background: #242027; border: 1px solid #725845; border-radius: 10px; padding: 10px 14px; cursor: pointer }
+button[aria-pressed="true"], #speak { background: #f4ba79; color: #22140d }
+#speech { min-height: 3em }
+body.display-mode { overflow: hidden }
+.display-mode main { max-width: none; padding: 0 }
+.display-mode main > :not(#stage) { display: none }
+.display-mode #stage { height: 100vh; height: 100dvh; border: 0; border-radius: 0; cursor: none }
+</style>
+<script type="module" src="/security-preview.js"></script>
+</head>
+<body>
+<main>
+<h1>Quản gia cổng</h1>
+<p>Rê chuột hoặc chạm trong khung để thử ánh mắt. Bấm “Thử nói” để xem miệng chuyển động.</p>
+<div id="stage" data-backdrop="obsidian" tabindex="0" aria-label="Khuôn mặt 3D. Dùng các phím mũi tên để điều khiển ánh mắt.">
+  <div id="loading" role="status">Đang tải mô hình 3D…</div>
+</div>
+<div class="controls" aria-label="Chế độ và lời thoại">
+  <select id="model" aria-label="Mẫu khuôn mặt">
+    <option value="bronze">Mặt đồng sừng cong</option>
+    <option value="vajra">Kim Cang Mắt Lam</option>
+    <option value="nio">Hộ Môn Sơn Đỏ</option>
+    <option value="yan">Diêm Vương Mũ Ngọc</option>
+    <option value="yaksha">Dạ Xoa Nanh Ngọc</option>
+    <option value="bull">Ngưu Ma Sừng Ngà</option>
+  </select>
+  <select id="backdrop" aria-label="Phông nền">
+    <option value="obsidian">Nền · Đá đen</option>
+    <option value="moon">Nền · Ánh trăng lam</option>
+    <option value="underworld">Nền · Đỏ âm phủ</option>
+    <option value="hall">Nền · Điện tối</option>
+    <option value="original">Nền · Nâu nguyên bản</option>
+    <option value="ivory">Nền · Trắng ngà</option>
+    <option value="daylight">Nền · Lam nhạt</option>
+    <option value="pearl">Nền · Xám ngọc trai</option>
+  </select>
+  <button id="friendly" type="button" aria-pressed="false">Thân thiện</button>
+  <button id="security" type="button" aria-pressed="true">High Security</button>
+  <button id="inspect" type="button" aria-pressed="false">Xoay 360°</button>
+  <button id="idle-motion" type="button" aria-pressed="false">Chuyển động tự nhiên</button>
+  <button id="speak" type="button">Thử nói</button>
+  <button id="camera-tracking" type="button" aria-pressed="false" hidden>Theo dõi camera</button>
+</div>
+<p id="tracking-status" role="status" hidden></p>
+<fieldset class="effects">
+  <legend>Hiệu ứng High Security</legend>
+  <label><input id="effect-mist" type="checkbox" checked> Sương xoáy</label>
+  <label><input id="effect-dust" type="checkbox"> Bụi lơ lửng</label>
+  <label><input id="effect-echo" type="checkbox"> Bóng vọng</label>
+  <label><input id="effect-pulse" type="checkbox"> Đèn lên xuống</label>
+  <label><input id="effect-sweep" type="checkbox"> Ánh đèn quét mặt</label>
+</fieldset>
+<p id="speech" aria-live="polite"></p>
+</main>
+<p id="display-pairing" role="status" hidden style="position:fixed;inset:0;margin:0;place-content:center;text-align:center;background:#060911;color:white;font:600 clamp(1.4rem,5vw,3rem)/1.4 system-ui;z-index:100"></p>
+<div id="display-sleep" hidden style="position:fixed;inset:0;background:black;z-index:101" aria-hidden="true"></div>
+</body>
+</html>

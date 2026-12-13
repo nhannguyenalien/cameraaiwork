@@ -14,6 +14,8 @@ import { SCENE_COLUMN_STATEMENTS as sceneColumns } from "../functions/_lib/scene
 import { PLATFORM_ARCHIVE_STATEMENTS as platformArchiveStatements } from "../functions/_lib/platformArchive.js";
 import { statements as gateButlerStatements } from "../migrations/003-gate-butler.mjs";
 
+import { statements as displayStatements } from "../migrations/004-displays.mjs";
+
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = join(root, "public");
 const port = Number(process.env.PORT || 3000);
@@ -23,7 +25,7 @@ if (env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) env.EVENTS_BUCKET = create
 else console.warn("R2_ACCESS_KEY_ID/R2_SECRET_ACCESS_KEY not set: event media storage is disabled");
 
 // Idempotent column additions the code depends on (also kept in schema.sql).
-try { for (const statement of [...gateButlerStatements, ...sceneColumns, ...SUMMARY_STATEMENTS, ...platformArchiveStatements]) await getDb(env, "server.boot").execute(statement); }
+try { for (const statement of [...displayStatements, ...gateButlerStatements, ...sceneColumns, ...SUMMARY_STATEMENTS, ...platformArchiveStatements]) await getDb(env, "server.boot").execute(statement); }
 catch (error) { console.error("boot migration failed:", error.message || error); }
 
 const { routes, middleware } = await loadRoutes(join(root, "functions"));

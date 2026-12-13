@@ -106,6 +106,16 @@ CREATE TABLE IF NOT EXISTS sites (
     cloudflare_tunnel_id TEXT          -- lets us re-fetch the tunnel token later without storing it
 );
 
+CREATE TABLE IF NOT EXISTS camera_displays (
+  id TEXT PRIMARY KEY,
+  pair_code TEXT UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  account_id TEXT,
+  site_id TEXT,
+  camera_id TEXT,
+  sleep_minutes INTEGER NOT NULL DEFAULT 2
+);
+
 CREATE TABLE IF NOT EXISTS cameras (
     id TEXT PRIMARY KEY,               -- e.g. "cam-4f2e9b1c0a3d"
     site_id TEXT NOT NULL REFERENCES sites(id),

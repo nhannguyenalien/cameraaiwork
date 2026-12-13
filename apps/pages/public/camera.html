@@ -542,6 +542,11 @@
           <label class="form-check form-switch mb-3"><input id="daily-summary" class="form-check-input" type="checkbox" checked /><span class="form-check-label"><strong>Video tóm tắt mỗi đêm</strong><br><span class="text-secondary small">Tự ghép cảnh chính của camera trong ngày hôm trước.</span></span></label>
           <hr class="my-3" />
           <label class="form-check form-switch mb-2"><input id="gate-butler" class="form-check-input" type="checkbox" /><span class="form-check-label"><strong>High security · quản gia cổng</strong><br><span class="text-secondary small">Chào &amp; hỏi khách qua loa theo lượt rồi tóm tắt cho chủ nhà.</span></span></label>
+          <button id="pair-display" class="btn btn-outline-secondary btn-sm mb-2" type="button">Thêm màn hình</button>
+          <a class="btn btn-link btn-sm mb-2" href="/security-preview.html?display=1" target="_blank" rel="noopener">Link màn hình</a>
+          <button id="revoke-displays" class="btn btn-link btn-sm mb-2" type="button">Ngắt tất cả màn hình</button>
+          <span id="pair-display-status" role="status"></span>
+          <a id="gate-display-link" class="btn btn-outline-secondary btn-sm mb-2" href="/security-preview.html" target="_blank" rel="noopener">Màn hình khuôn mặt 3D</a>
           <div id="gate-butler-key-row">
             <label class="form-label small mb-1" for="gate-butler-key">Khóa API SchoolsAI</label>
             <div class="input-group input-group-sm"><input id="gate-butler-key" class="form-control" type="password" autocomplete="off" placeholder="sk_..." /><button id="gate-butler-key-save" class="btn btn-outline-primary" type="button">Lưu</button></div>
@@ -609,6 +614,41 @@ const getApiKey = () => localStorage.getItem(API_KEY_STORAGE);
 const params = new URLSearchParams(location.search);
 const siteId = params.get('site');
 const cameraId = params.get('camera');
+if (siteId && cameraId) {
+  document.getElementById('gate-display-link').href = `/security-preview.html?${new URLSearchParams({ site: siteId, camera: cameraId })}`;
+}
+document.getElementById('pair-display').addEventListener('click', async () => {
+  const code = (prompt('Nhập mã 6 số đang hiện trên màn hình') || '').trim();
+  if (!code) return;
+  const minutes = prompt('Số phút giữ màn hình sáng sau lần cuối thấy người', '2');
+  if (minutes === null) return;
+  const status = document.getElementById('pair-display-status');
+  try {
+    const response = await fetch('/api/displays/pair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getApiKey() || ''}` },
+      body: JSON.stringify({ code, site: siteId, camera: cameraId, sleepMinutes: Number(minutes) }),
+    });
+    const result = await response.json();
+    status.textContent = response.ok ? 'Đã ghép màn hình' : result.error;
+  } catch {
+    status.textContent = 'Không kết nối được hệ thống';
+  }
+});
+document.getElementById('revoke-displays').addEventListener('click', async () => {
+  if (!confirm('Ngắt tất cả màn hình đã ghép với camera này?')) return;
+  const status = document.getElementById('pair-display-status');
+  try {
+    const query = new URLSearchParams({ site: siteId, camera: cameraId });
+    const response = await fetch(`/api/displays/pair?${query}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${getApiKey() || ''}` },
+    });
+    status.textContent = response.ok ? 'Đã ngắt các màn hình' : 'Không ngắt được màn hình';
+  } catch {
+    status.textContent = 'Không kết nối được hệ thống';
+  }
+});
 let allCameras = [];
 let camera = null;
 let mediaRecorder = null;

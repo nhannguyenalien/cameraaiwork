@@ -67,6 +67,8 @@ _face_app.prepare(ctx_id=0, det_size=(320, 320))  # motion snapshots are small c
 
 class DetectResult(BaseModel):
     hasPerson: bool
+    imageWidth: int
+    imageHeight: int
     hasVehicle: bool = False
     boxes: list = Field(default_factory=list)  # [{x1,y1,x2,y2,confidence}, ...] in original image pixels, from YOLO
     vehicleBoxes: list = Field(default_factory=list)
@@ -170,6 +172,8 @@ def detect_person(image_bytes: bytes, faces: bool = False) -> DetectResult:
     face_embedding = face_embeddings[0]["embedding"] if face_embeddings else None
     return DetectResult(
         hasPerson=has_person,
+        imageWidth=image.width,
+        imageHeight=image.height,
         hasVehicle=len(vehicle_boxes) > 0,
         boxes=boxes,
         vehicleBoxes=vehicle_boxes,
